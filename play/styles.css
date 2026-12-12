@@ -387,3 +387,27 @@ button.pile.ready:focus-visible { outline: 3px solid var(--accent); outline-offs
 @media (prefers-reduced-motion: reduce) {
   button.pile.ready { animation: none; outline: 3px solid var(--accent); outline-offset: 10px; border-radius: 16px; }
 }
+
+/* ---------- Games: spinner ---------- */
+.sectionhead { margin: 30px 0 14px; font-size: 1.2rem; }
+.center { text-align: center; }
+.wheelbox { position: relative; width: min(84vw, 420px); margin: 6px auto 0; }
+.wheel { display: block; width: 100%; height: auto; border-radius: 50%; filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--shadow-c) 22%, transparent)); cursor: pointer; }
+.wheel text { font-family: inherit; pointer-events: none; }
+.wheel.small { width: min(50vw, 200px); margin: 0 auto 18px; cursor: default; }
+.pointer { position: absolute; left: 50%; top: -6px; translate: -50% 0; z-index: 1; width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 26px solid var(--ink); filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.3)); }
+.spinresult { width: fit-content; min-width: 120px; min-height: 2.2em; margin: 18px auto 14px; padding: 8px 22px; border-radius: 999px; text-align: center; font-size: 1.4rem; font-weight: 800; }
+.bigbtn { font: inherit; font-size: 1.25rem; font-weight: 800; color: #fff; background: var(--accent); border: 0; border-radius: 999px; padding: 12px 44px; cursor: pointer; box-shadow: 0 6px 16px color-mix(in srgb, var(--a) 35%, transparent); transition: translate 0.15s, opacity 0.15s; }
+.bigbtn:hover:not(:disabled) { translate: 0 -2px; }
+.bigbtn:disabled { opacity: 0.5; cursor: default; }
+.pill.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
+.pill:disabled { opacity: 0.4; cursor: default; }
+.spinnertile { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 12px; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); cursor: pointer; transition: translate 0.15s, box-shadow 0.15s; }
+.spinnertile:hover { translate: 0 -3px; box-shadow: 0 10px 24px color-mix(in srgb, var(--a) 16%, transparent); }
+.spinnertile span { font-size: 0.8rem; color: var(--muted); }
+.miniwheel { width: 92px; height: 92px; margin-bottom: 6px; }
+.sectionlist { list-style: none; margin: 0; padding: 0; }
+.sectionlist .row { border-bottom: 1px solid var(--border); }
+.sectionrow input[type="text"] { flex: 1; min-width: 0; }
+.row input[type="text"] { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+.row input[type="color"] { width: 44px; height: 38px; padding: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); cursor: pointer; flex: none; }

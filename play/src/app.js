@@ -16,6 +16,9 @@ import { confetti } from './confetti.js';
 import { LEVELS, GOAL } from './levels.js';
 import { SONGS, songStars } from './songs.js';
 import { renderSong } from './songstaff.js';
+import { buildRecap, recordRecap, recapStreak } from './recap.js';
+import { initSpinners, renderSpinnerList, leaveSpinner } from './spinnerui.js';
+import { SPINNERS_KEY, loadSpinners } from './spinner.js';
 import {
   ACHIEVEMENTS,
   newSave,
@@ -33,7 +36,7 @@ const SETTINGS_KEY = 'piano-sight-reader.settings';
 const SAVE_KEY = 'piano-sight-reader.save';
 const KEY_LOW = 36; // C2
 const KEY_HIGH = 84; // C6
-const SCREENS = ['home', 'levels', 'play', 'songs', 'song', 'settings', 'progress'];
+const SCREENS = ['home', 'levels', 'play', 'songs', 'song', 'settings', 'progress', 'spinners', 'spinner', 'spinneredit'];
 const MIC_SCREENS = ['play', 'song']; // the microphone is on only in these screens
 const MODE_NAMES = { key: 'Key', timing: 'Timing' };
 const PRAISE = ['Good job!', 'Great!', 'Super!', 'Well done!', 'Yes!', 'Perfect!', 'Brilliant!'];
@@ -67,9 +70,13 @@ let stateTimer = null;
 let hold = null; // { start, timer } while the user holds the key
 let pattern = null; // { times, timer } while the user plays a rhythm pattern
 let ignoreUntil = 0; // ignore keys until this time, after an incorrect pattern
+// The daily recap in progress, or null: { cards, index, firstTry, cardErrors }
+let recap = null;
+const recapCard = () => recap.cards[recap.index];
 
-const mode = () => save.mode;
-const levelNo = () => save.levels[mode()].current;
+// In a recap, each card has its own mode and level.
+const mode = () => (recap ? recapCard().kind : save.mode);
+const levelNo = () => (recap ? recapCard().levelNo : save.levels[mode()].current);
 const level = () => LEVELS[mode()][levelNo() - 1];
 const desc = (lv = level()) => levelDesc(lv, settings.names);
 const scoresPitch = () => mode() === 'key' || !!level().pitch;
@@ -91,11 +98,13 @@ const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(set
 function show(name) {
   if (screen === 'play' && name !== 'play') leavePlay();
   if (screen === 'song' && name !== 'song') leaveSong();
+  if (screen === 'spinner' && name !== 'spinner' && name !== 'spinneredit') leaveSpinner();
   screen = name;
   for (const s of SCREENS) $('screen-' + s).hidden = s !== name;
   if (name === 'home') renderHome();
   if (name === 'levels') renderLevels();
   if (name === 'songs') renderSongs();
+  if (name === 'spinners') renderSpinnerList();
   if (name === 'progress') renderProgress();
   scrollTo(0, 0);
 }
@@ -107,6 +116,12 @@ function renderHome() {
       ? `All ${count} levels complete`
       : `Level ${save.levels[m].unlocked} of ${count}`;
   }
+  const days = recapStreak(save, today());
+  $('recapProgress').textContent =
+    (save.recap.last === today() ? '✓ Done today' : 'Not done today') +
+    (days > 1 ? ` · ${days} days in a row` : '');
+  const spinnerCount = loadSpinners(localStorage.getItem(SPINNERS_KEY)).length;
+  $('spinnerProgress').textContent = spinnerCount === 1 ? '1 spinner saved' : `${spinnerCount} spinners saved`;
   $('songsProgress').textContent = `${Object.keys(save.songs).length} of ${SONGS.length} songs complete`;
   $('achCount').textContent = Object.keys(save.achievements).length;
 }
@@ -137,13 +152,22 @@ for (const btn of document.querySelectorAll('.modecard')) {
       show('songs');
       return;
     }
+    if (btn.dataset.mode === 'spinner') {
+      show('spinners');
+      return;
+    }
+    if (btn.dataset.mode === 'recap') {
+      enterRecap();
+      return;
+    }
     save.mode = btn.dataset.mode;
     persist();
     show('levels');
   });
 }
 for (const btn of document.querySelectorAll('.back')) {
-  btn.addEventListener('click', () => show(btn.dataset.to));
+  // The play screen goes back to the home screen from a recap.
+  btn.addEventListener('click', () => show(recap ? 'home' : btn.dataset.to));
 }
 $('toSettings').addEventListener('click', () => show('settings'));
 $('toProgress').addEventListener('click', () => show('progress'));
@@ -162,8 +186,22 @@ async function enterLevel(n) {
   await startMic();
 }
 
+// Go into the daily recap. This also starts the microphone.
+async function enterRecap() {
+  recap = { cards: buildRecap(save), index: -1, firstTry: 0, cardErrors: 0 };
+  points = 0;
+  levelErrors = 0;
+  show('play');
+  mountMicPanel('play');
+  clearTimeout(stateTimer);
+  setFeedback('');
+  nextTarget();
+  await startMic();
+}
+
 // Leave the play screen. This also stops the microphone.
 function leavePlay() {
+  recap = null;
   stopMic();
   clearTimeout(stateTimer);
   stopMetronome();
@@ -224,8 +262,15 @@ function cardCenter() {
 function nextTarget() {
   cancelHold();
   cancelPattern();
-  target = pickTarget(level(), target);
   locked = false;
+  if (recap) {
+    recap.index++;
+    recap.cardErrors = 0;
+    target = recapCard().target;
+    renderPlay(); // the mode, the hint and the metronome can change with each card
+  } else {
+    target = pickTarget(level(), target);
+  }
   dealCard();
 }
 
@@ -236,9 +281,17 @@ function setFeedback(text, cls = '') {
 }
 
 function renderPlay() {
-  $('levelTitle').textContent = `${MODE_NAMES[mode()]} · Level ${levelNo()}`;
-  $('levelDesc').textContent = desc();
-  $('progressFill').style.width = (100 * points) / GOAL + '%';
+  if (recap) {
+    const total = recap.cards.length;
+    $('levelTitle').textContent = `Daily recap · Card ${recap.index + 1} of ${total}`;
+    $('levelDesc').textContent = `${MODE_NAMES[mode()]}: ${desc()}`;
+    $('progressFill').style.width = (100 * (recap.index + (locked ? 1 : 0))) / total + '%';
+  } else {
+    $('levelTitle').textContent = `${MODE_NAMES[mode()]} · Level ${levelNo()}`;
+    $('levelDesc').textContent = desc();
+    $('progressFill').style.width = (100 * points) / GOAL + '%';
+  }
+  document.querySelector('#screen-play .back').textContent = recap ? '‹ Home' : '‹ Levels';
   $('streakChip').textContent = `🔥 ${streak}`;
   let hint = !scoresLength()
     ? 'Read the note. Play it on your piano.'
@@ -287,7 +340,13 @@ function succeed(text, answer) {
   confetti($('confetti'), { count: 16, ...cardCenter(), power: 7 });
 
   let pause = scoresLength() ? 1300 : 900;
-  points++;
+  if (recap) {
+    if (recap.cardErrors === 0) recap.firstTry++;
+    if (recap.index === recap.cards.length - 1) {
+      finishRecap(text);
+      return;
+    }
+  } else points++;
   if (points >= GOAL) {
     const perfect = levelErrors === 0;
     const { finishedAll } = completeLevel(save, mode(), perfect);
@@ -313,6 +372,22 @@ function succeed(text, answer) {
     stateTimer = setTimeout(hideOverlay, pause);
     setWaiting(true);
   }
+  afterAnswer();
+}
+
+// The last card of the recap is correct. Show the result, then go to the home screen.
+function finishRecap(text) {
+  const total = recap.cards.length;
+  const first = recap.firstTry;
+  recordRecap(save, today());
+  const days = recapStreak(save, today());
+  showOverlay(
+    first === total ? '🌟 Perfect recap!' : '🎉 Recap complete!',
+    `${first} of ${total} cards correct at the first try.` + (days > 1 ? ` ${days} days in a row!` : ''),
+  );
+  confetti($('confetti'), { count: 180, power: 16 });
+  setFeedback(text, 'correct');
+  stateTimer = setTimeout(() => show('home'), 3600);
   afterAnswer();
 }
 
@@ -350,8 +425,11 @@ function fail(text, answer) {
   cancelPattern();
   streak = 0;
   recordAnswer(save, { ...answer, mode: mode(), ok: false, day: today() });
-  points = Math.max(0, points - 1);
-  levelErrors++;
+  if (recap) recap.cardErrors++;
+  else {
+    points = Math.max(0, points - 1);
+    levelErrors++;
+  }
   setCardState('wrong');
   restartAnimation(card, 'shake');
   setFeedback(text, 'wrong');
@@ -963,6 +1041,7 @@ $('resetProgress').addEventListener('click', () => {
   showToast('Progress erased');
 });
 
+initSpinners(show);
 applySensitivity();
 buildKeyboard();
 show('home');

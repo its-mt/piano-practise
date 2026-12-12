@@ -31,6 +31,12 @@
       <img class="banner" src="../assets/dinos.webp" alt="" width="2000" height="667">
       <p class="lead">What do you want to practice?</p>
       <div class="modecards">
+        <button class="modecard" data-mode="recap">
+          <span class="emoji">🔁</span>
+          <strong>Daily recap</strong>
+          <span class="desc">10 cards with the notes and lengths that you already know.</span>
+          <em id="recapProgress"></em>
+        </button>
         <button class="modecard" data-mode="key">
           <span class="emoji">🎹</span>
           <strong>Key</strong>
@@ -48,6 +54,15 @@
           <strong>Songs</strong>
           <span class="desc">Play a full melody. Help the dinosaur escape the volcano.</span>
           <em id="songsProgress"></em>
+        </button>
+      </div>
+      <h2 class="sectionhead">Games</h2>
+      <div class="modecards">
+        <button class="modecard" data-mode="spinner">
+          <span class="emoji">🎡</span>
+          <strong>Spinner</strong>
+          <span class="desc">Make a wheel with your own sections and colours. Spin it to pick one.</span>
+          <em id="spinnerProgress"></em>
         </button>
       </div>
       <p class="fineprint">
@@ -118,6 +133,56 @@
         <span class="spacer"></span>
       </header>
       <ol id="songGrid" class="levelgrid"></ol>
+    </section>
+
+    <!-- Games: the list of saved spinners -->
+    <section id="screen-spinners" class="screen" hidden>
+      <header class="top">
+        <button class="pill back" data-to="home">‹ Home</button>
+        <h2>Spinners</h2>
+        <button id="newSpinner" class="pill">＋ New</button>
+      </header>
+      <p id="spinnerEmpty" class="lead" hidden>You have no spinner. Click "＋ New" to make one.</p>
+      <ul id="spinnerGrid" class="levelgrid"></ul>
+    </section>
+
+    <!-- Games: one spinner -->
+    <section id="screen-spinner" class="screen" hidden>
+      <header class="top">
+        <button class="pill back" data-to="spinners">‹ Spinners</button>
+        <h2 id="spinnerName"></h2>
+        <button id="editSpinner" class="pill">✏️ Edit</button>
+      </header>
+      <div class="wheelbox">
+        <div class="pointer" aria-hidden="true"></div>
+        <svg id="wheel" class="wheel" viewBox="-104 -104 208 208" role="img" aria-label="Spinner wheel"></svg>
+      </div>
+      <p id="spinResult" class="spinresult" aria-live="polite">&nbsp;</p>
+      <p class="center"><button id="spinBtn" class="bigbtn">Spin</button></p>
+    </section>
+
+    <!-- Games: the spinner editor -->
+    <section id="screen-spinneredit" class="screen" hidden>
+      <header class="top">
+        <button id="editBack" class="pill back" data-to="spinners">‹ Back</button>
+        <h2 id="editTitle"></h2>
+        <button id="saveSpinner" class="pill primary">Save</button>
+      </header>
+      <svg id="editWheel" class="wheel small" viewBox="-104 -104 208 208" aria-hidden="true"></svg>
+      <div class="panel">
+        <label class="row">
+          <span><b>Name</b></span>
+          <input type="text" id="editName">
+        </label>
+      </div>
+      <div class="panel">
+        <ul id="sectionList" class="sectionlist"></ul>
+        <div class="row">
+          <small id="sectionCount"></small>
+          <button id="addSection" class="pill">＋ Add section</button>
+        </div>
+      </div>
+      <p class="center"><button id="deleteSpinner" class="pill danger">Delete spinner</button></p>
     </section>
 
     <!-- Song play: the dinosaur scene and the melody -->

@@ -9,6 +9,8 @@ import { NoteTracker } from '../play/src/tracker.js';
 import { NAME_SYSTEMS, lengthName, levelDesc } from '../play/src/names.js';
 import { encodeWav, decodeWav } from '../play/src/wav.js';
 import { analyzeFrame, WINDOW, FRAME_MS } from '../play/src/listen.js';
+import { newSpinner, cleanSpinner, loadSpinners, sectionAt, rotationFor, sectionPath, textColor, MAX_SECTIONS, MAX_LABEL } from '../play/src/spinner.js';
+import { buildRecap, learntLevels, recordRecap, recapStreak, dayBefore, RECAP_CARDS } from '../play/src/recap.js';
 
 function synth(freq, sampleRate, harmonics, n = 4096) {
   const buf = new Float32Array(n);
@@ -401,4 +403,94 @@ test('analyzeFrame finds the notes of a synthetic recording', () => {
   }
   assert.deepEqual(events.filter((e) => e.type === 'on').map((e) => e.midi), [60, 64]);
   assert.equal(events.filter((e) => e.type === 'off').length, 2);
+});
+
+test('recap uses only the levels that the player knows', () => {
+  const save = newSave();
+  assert.deepEqual(learntLevels(save, 'key'), [1]);
+  assert.deepEqual(learntLevels(save, 'timing'), []);
+  let cards = buildRecap(save);
+  assert.equal(cards.length, RECAP_CARDS);
+  assert.ok(cards.every((c) => c.kind === 'key' && c.levelNo === 1));
+  assert.ok(cards.every((c) => ['C4', 'D4'].includes(c.target.note.name)));
+
+  save.levels.key.unlocked = 4; // levels 1 to 3 are complete
+  save.levels.timing.unlocked = 3; // levels 1 and 2 are complete
+  assert.deepEqual(learntLevels(save, 'key'), [1, 2, 3]);
+  assert.deepEqual(learntLevels(save, 'timing'), [1, 2]);
+  for (let n = 0; n < 50; n++) {
+    cards = buildRecap(save);
+    assert.equal(cards.length, RECAP_CARDS);
+    const kinds = cards.map((c) => c.kind);
+    assert.equal(kinds.filter((k) => k === 'timing').length, 5);
+    assert.deepEqual(kinds, [...kinds].sort()); // Key cards first
+    for (const c of cards) {
+      assert.ok(c.levelNo <= (c.kind === 'key' ? 3 : 2));
+      if (c.kind === 'key') assert.ok(c.target.note.midi >= 60 && c.target.note.midi <= 67);
+      else assert.ok([4, 2, 1].includes(c.target.beats));
+    }
+  }
+  save.done.key = true;
+  assert.equal(learntLevels(save, 'key').length, KEY_LEVELS.length);
+});
+
+test('recap uses Timing level 1 after a correct Timing answer', () => {
+  const save = newSave();
+  recordAnswer(save, { mode: 'timing', ok: true, beats: 4, day: '2026-01-01' });
+  assert.deepEqual(learntLevels(save, 'timing'), [1]);
+});
+
+test('recap streak counts days in sequence', () => {
+  assert.equal(dayBefore('2026-03-01'), '2026-02-28');
+  const save = loadSave(JSON.stringify({ version: 1 })); // an old save without `recap`
+  assert.deepEqual(save.recap, { last: null, streak: 0, total: 0 });
+  recordRecap(save, '2026-01-01');
+  recordRecap(save, '2026-01-01');
+  assert.deepEqual(save.recap, { last: '2026-01-01', streak: 1, total: 2 });
+  recordRecap(save, '2026-01-02');
+  assert.equal(save.recap.streak, 2);
+  assert.equal(recapStreak(save, '2026-01-03'), 2);
+  assert.equal(recapStreak(save, '2026-01-04'), 0);
+  recordRecap(save, '2026-01-05');
+  assert.equal(save.recap.streak, 1);
+  assert.ok(save.stats.days.includes('2026-01-05'));
+});
+
+test('spinner: the stop rotation gives the selected section', () => {
+  for (const count of [2, 3, 4, 7, 16]) {
+    for (let index = 0; index < count; index++) {
+      for (const within of [0, 0.5, 1]) {
+        for (const from of [0, 123.4, 5000]) {
+          const r = rotationFor(index, count, from, 5, within);
+          assert.ok(r >= from + 5 * 360 && r < from + 6 * 360);
+          assert.equal(sectionAt(r, count), index);
+        }
+      }
+    }
+  }
+  assert.equal(sectionAt(0, 4), 0);
+  assert.equal(sectionAt(-100, 4), 1); // the wheel turned 100 degrees counter-clockwise
+  assert.equal(sectionAt(100, 4), 2); // 100 degrees clockwise: the angle 260 is at the pointer
+});
+
+test('spinner: saved data is made valid', () => {
+  assert.deepEqual(loadSpinners(null), []);
+  assert.deepEqual(loadSpinners('not json'), []);
+  assert.deepEqual(loadSpinners('{"a":1}'), []);
+  const fresh = newSpinner();
+  assert.deepEqual(loadSpinners(JSON.stringify([fresh])), [fresh]);
+  const many = Array.from({ length: 40 }, () => ({ label: 'x'.repeat(99), color: 'red' }));
+  const [s] = loadSpinners(JSON.stringify([{ id: 'a', name: '  ', sections: many }, { id: 'b', sections: [{}] }, null]));
+  assert.equal(s.name, 'Spinner');
+  assert.equal(s.sections.length, MAX_SECTIONS);
+  assert.equal(s.sections[0].label.length, MAX_LABEL);
+  assert.match(s.sections[0].color, /^#[0-9a-f]{6}$/);
+  assert.equal(loadSpinners(JSON.stringify([{ id: 'a', sections: many }, { id: 'a', sections: many }])).length, 1);
+  assert.equal(cleanSpinner({ sections: [{ label: 'A' }] }), null);
+});
+
+test('spinner: geometry and text colour', () => {
+  assert.equal(sectionPath(0, 4, 100), 'M0 0L0.00 -100.00A100 100 0 0 1 100.00 0.00Z');
+  assert.equal(textColor('#ffffff'), '#111111');
+  assert.equal(textColor('#3e63dd'), '#ffffff');
 });

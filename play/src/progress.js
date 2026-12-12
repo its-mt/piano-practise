@@ -34,6 +34,7 @@ export function newSave() {
       perfectLevels: 0,
     },
     songs: {}, // song id -> { stars: best stars (1 to 3), plays: completed plays }
+    recap: { last: null, streak: 0, total: 0 }, // daily recap: last day, days in sequence, completed recaps
     achievements: {}, // id -> day of unlock
   };
 }
@@ -61,6 +62,7 @@ export function loadSave(json) {
   base.mode = data.mode === 'timing' ? 'timing' : 'key';
   base.done = { ...base.done, ...data.done };
   base.songs = { ...data.songs };
+  base.recap = { ...base.recap, ...data.recap };
   base.achievements = { ...data.achievements };
   return base;
 }
