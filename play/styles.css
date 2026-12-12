@@ -50,6 +50,8 @@ button { cursor: pointer; }
 .pill.danger { color: var(--bad); }
 .spacer { width: 1px; }
 .lead { color: var(--muted); margin: 0 0 18px; font-size: 1.05rem; }
+.fineprint { color: var(--muted); font-size: 0.82rem; margin: 26px 0 0; text-align: center; }
+.fineprint a { color: var(--accent); }
 
 /* ---------- Home ---------- */
 .modecards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }

@@ -3,202 +3,157 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Piano Sight Reader</title>
-  <link rel="stylesheet" href="styles.css">
+  <title>Pianosaur – free sight-reading flashcards for piano</title>
+  <meta name="description" content="Pianosaur listens while you play a real piano. Flip a card, play the note, and help a dinosaur escape a volcano. Free, in your browser, no sign-up.">
+  <meta name="theme-color" content="#f6f8fd">
+  <link rel="canonical" href="https://pianosaur.app/">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🦖%3C/text%3E%3C/svg%3E">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Pianosaur – free sight-reading flashcards for piano">
+  <meta property="og:description" content="Flip a card, play the note on your piano, and help a dinosaur escape a volcano. Free, in your browser.">
+  <meta property="og:url" content="https://pianosaur.app/">
+  <link rel="stylesheet" href="site.css">
 </head>
 <body>
+  <header class="nav">
+    <a class="brand" href="./">🦖 Pianosaur</a>
+    <nav aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#features">What you can do</a>
+      <a href="#good-to-know">Good to know</a>
+      <a class="button small" href="play/">Play free</a>
+    </nav>
+  </header>
+
   <main>
-    <!-- Home: choose a mode -->
-    <section id="screen-home" class="screen">
-      <header class="top">
-        <h1>Piano Sight Reader</h1>
-        <div class="topbtns">
-          <button id="toProgress" class="pill" aria-label="Stats and achievements">🏆 <span id="achCount">0</span></button>
-          <button id="toSettings" class="pill" aria-label="Settings">⚙️</button>
+    <section class="hero">
+      <div class="herotext">
+        <p class="eyebrow">Free sight-reading practice for piano</p>
+        <h1>Learn to read music, <span>one flashcard at a time.</span></h1>
+        <p class="lead">Pianosaur listens while you play your own piano. Flip a card, play the note, and watch the dinosaur run from the volcano.</p>
+        <div class="cta">
+          <a class="button" href="play/">Play free</a>
+          <a class="button ghost" href="#how">How it works</a>
         </div>
-      </header>
-      <p class="lead">What do you want to practice?</p>
-      <div class="modecards">
-        <button class="modecard" data-mode="key">
+        <p class="fine">Free. No sign-up. Runs in your browser.</p>
+      </div>
+
+      <div class="heroart" aria-hidden="true">
+        <div class="pile">
+          <div class="cardback"></div>
+          <div class="cardback"></div>
+          <div class="cardback"></div>
+        </div>
+        <div class="demo">
+          <div class="front"><svg id="demoCard" viewBox="0 0 150 210"></svg></div>
+        </div>
+        <span class="bubble">Good job!</span>
+      </div>
+    </section>
+
+    <section id="how" class="section">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>
+          <span class="stepnum">1</span>
+          <h3>Open Play and allow the microphone</h3>
+          <p>Put your piano near your device. Pianosaur listens for the notes that you play.</p>
+        </li>
+        <li>
+          <span class="stepnum">2</span>
+          <h3>Read the card</h3>
+          <p>A card flips over from the pile. It shows a clef and one note.</p>
+        </li>
+        <li>
+          <span class="stepnum">3</span>
+          <h3>Play it</h3>
+          <p>Play the key. A correct note gives you confetti and a point. Finish a level to unlock the next one.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section id="features" class="section alt">
+      <h2>What you can do</h2>
+      <div class="cards">
+        <article class="feature">
           <span class="emoji">🎹</span>
-          <strong>Key</strong>
-          <span class="desc">Read the note on the card. Play the correct key.</span>
-          <em id="keyProgress"></em>
-        </button>
-        <button class="modecard" data-mode="timing">
+          <h3>Key</h3>
+          <p>Learn the notes. You start with two keys in the treble clef. Then you add more notes, the bass clef, both clefs, ledger lines, and sharps and flats.</p>
+          <p class="meta">12 levels</p>
+        </article>
+        <article class="feature">
           <span class="emoji">⏱️</span>
-          <strong>Timing</strong>
-          <span class="desc">Read the note length. Hold the key or tap the rhythm in time.</span>
-          <em id="timingProgress"></em>
-        </button>
-        <button class="modecard" data-mode="songs">
+          <h3>Timing</h3>
+          <p>Learn the note lengths. Hold each note for the right time with a metronome that ticks and flashes. You can also tap short rhythm patterns.</p>
+          <p class="meta">12 levels · rhythm words, UK or US names</p>
+        </article>
+        <article class="feature">
           <span class="emoji">🦖</span>
-          <strong>Songs</strong>
-          <span class="desc">Play a full melody. Help the dinosaur escape the volcano.</span>
-          <em id="songsProgress"></em>
-        </button>
+          <h3>Songs</h3>
+          <p>Play a whole melody, note by note. The staff follows you. Each correct note moves the dinosaur away from the volcano.</p>
+          <p class="meta">7 traditional tunes</p>
+        </article>
+      </div>
+      <p class="also">Also: stars, streaks, achievements, and a stats page that shows the notes that you miss most.</p>
+    </section>
+
+    <section id="good-to-know" class="section">
+      <h2>Good to know</h2>
+      <div class="notes">
+        <article>
+          <h3>It is free</h3>
+          <p>There is no price, no account, and no ads. It is a hobby project that I made for learning at the piano.</p>
+        </article>
+        <article>
+          <h3>Mileage may vary</h3>
+          <p>Pianosaur hears your piano through a microphone. How well that works depends on your microphone, your room, and your piano. A quiet room helps. If it does not hear you, change the sensitivity in Settings. It can only follow one note at a time. It does not hear chords yet.</p>
+        </article>
+        <article>
+          <h3>Your progress stays in your browser</h3>
+          <p>Levels, stars and achievements are saved in the browser that you use, on that device. They do not move to your phone, your tablet, or another browser. If you clear your browser data, or use a private window, the progress is gone.</p>
+        </article>
+        <article>
+          <h3>Your sound stays with you</h3>
+          <p>The app analyzes the sound in your browser. It does not upload any audio. There is nothing to sign in to.</p>
+        </article>
       </div>
     </section>
 
-    <!-- Levels of one mode -->
-    <section id="screen-levels" class="screen" hidden>
-      <header class="top">
-        <button class="pill back" data-to="home">‹ Home</button>
-        <h2 id="levelsTitle"></h2>
-        <span class="spacer"></span>
-      </header>
-      <ol id="levelGrid" class="levelgrid"></ol>
+    <section class="section alt faq">
+      <h2>Questions</h2>
+      <details>
+        <summary>Which piano do I need?</summary>
+        <p>An acoustic piano, or a digital piano that plays sound through its speakers. The microphone must hear it. A keyboard that only plays in headphones does not work, but you can click the on-screen keyboard instead.</p>
+      </details>
+      <details>
+        <summary>Can I create an account?</summary>
+        <p>No. You do not need an account, and there is no sign-up. Your progress is saved in your browser, on the device that you use. If you use a different device or a different browser, your progress does not come with you. You start again there.</p>
+      </details>
+      <details>
+        <summary>Where do the songs and rhythm words come from?</summary>
+        <p>Pianosaur is an independent project. It is not connected to, or endorsed by, any publisher or teaching method. The songs are traditional tunes in the public domain. They are written new for the app, not copied from a published book. The rhythm words (such as Blue, Jello and Huckleberry) come from the Blue Jello approach of Music Mind Games, which is also not connected to this project.</p>
+      </details>
+      <details>
+        <summary>Can I see the code?</summary>
+        <p>Yes. It is open source under the MIT license. <a href="https://github.com/its-mt/piano-practise">View it on GitHub</a>.</p>
+      </details>
     </section>
 
-    <!-- Play: flashcards -->
-    <section id="screen-play" class="screen" hidden>
-      <header class="top">
-        <button class="pill back" data-to="levels">‹ Levels</button>
-        <div class="playtitle">
-          <strong id="levelTitle"></strong>
-          <span id="levelDesc"></span>
-        </div>
-        <span id="streakChip" class="chip" title="Streak">🔥 0</span>
-      </header>
-      <div class="progress" title="Points to complete the level"><div id="progressFill"></div></div>
-      <p id="hint" class="hint"></p>
-
-      <div class="stage">
-        <div id="slot" class="slot"></div>
-        <div class="pile" aria-hidden="true">
-          <div class="cardback"></div>
-          <div class="cardback"></div>
-          <div class="cardback"></div>
-        </div>
-        <div id="praise" class="praise" aria-hidden="true"></div>
-      </div>
-
-      <p id="feedback" class="feedback" aria-live="polite">&nbsp;</p>
-      <div id="metro" class="metro" hidden>
-        <span id="beatLight" class="beatlight"></span>
-        <span id="bpmText"></span>
-      </div>
-
-      <!-- The app moves this panel into the screen that uses the microphone. -->
-      <div id="micPanel">
-        <div class="micbar">
-          <span id="micDot" class="micdot"></span>
-          <span id="micStatus">Microphone off</span>
-          <div class="meter" title="Microphone level"><div id="level"></div></div>
-          <span id="heard" class="heard">–</span>
-          <button id="saveClip" class="pill" hidden>Save last 30 seconds</button>
-        </div>
-        <p id="micError" class="error" hidden></p>
-        <svg id="keyboard" viewBox="0 0 580 80" role="group" aria-label="On-screen keyboard, C2 to C6" hidden></svg>
-      </div>
-    </section>
-
-    <!-- Song list -->
-    <section id="screen-songs" class="screen" hidden>
-      <header class="top">
-        <button class="pill back" data-to="home">‹ Home</button>
-        <h2>Songs</h2>
-        <span class="spacer"></span>
-      </header>
-      <ol id="songGrid" class="levelgrid"></ol>
-    </section>
-
-    <!-- Song play: the dinosaur scene and the melody -->
-    <section id="screen-song" class="screen" hidden>
-      <header class="top">
-        <button class="pill back" data-to="songs">‹ Songs</button>
-        <div class="playtitle">
-          <strong id="songTitle"></strong>
-          <span id="songCount"></span>
-        </div>
-        <span class="spacer"></span>
-      </header>
-
-      <div class="scene" aria-hidden="true">
-        <span class="sun">☀️</span>
-        <span class="cloud c1">☁️</span>
-        <span class="cloud c2">☁️</span>
-        <span class="volcano">🌋</span>
-        <span class="plant" style="left: 34%">🌿</span>
-        <span class="plant" style="left: 52%">🌴</span>
-        <span class="plant" style="left: 70%">🌿</span>
-        <span class="goal">🏝️</span>
-        <div class="ground"></div>
-        <div id="lava" class="lava"><span>🔥</span></div>
-        <span id="dino" class="dino"><span>🦖</span></span>
-      </div>
-
-      <div id="songScroll" class="songscroll">
-        <svg id="songStaff" role="img" aria-label="The melody"></svg>
-      </div>
-      <p id="songFeedback" class="feedback" aria-live="polite">&nbsp;</p>
-    </section>
-
-    <!-- Settings -->
-    <section id="screen-settings" class="screen" hidden>
-      <header class="top">
-        <button class="pill back" data-to="home">‹ Home</button>
-        <h2>Settings</h2>
-        <span class="spacer"></span>
-      </header>
-      <div class="panel">
-        <label class="row">
-          <span><b>Length names</b><small>The words for the note lengths.</small></span>
-          <select id="names"></select>
-        </label>
-        <label class="row">
-          <span><b>Metronome sound</b><small>Use "Tick" with speakers. "Tock" can disturb the microphone, so use it with headphones.</small></span>
-          <select id="metronome">
-            <option value="tick">Tick</option>
-            <option value="tock">Tock</option>
-            <option value="off">Off (flash only)</option>
-          </select>
-        </label>
-        <label class="row">
-          <span><b>Microphone sensitivity</b><small>Increase it if the app does not hear the piano.</small></span>
-          <input type="range" id="sensitivity" min="1" max="10" step="1">
-        </label>
-        <label class="row">
-          <span><b>Accept any octave</b><small>A C is correct in each octave.</small></span>
-          <input type="checkbox" id="anyOctave">
-        </label>
-        <label class="row">
-          <span><b>On-screen keyboard</b><small>Show a keyboard below the cards.</small></span>
-          <input type="checkbox" id="showKeyboard">
-        </label>
-        <label class="row">
-          <span><b>Debug recording</b><small>Show a button that saves the last 30 seconds of microphone sound as a file.</small></span>
-          <input type="checkbox" id="debugRecording">
-        </label>
-      </div>
-      <div class="panel">
-        <div class="row">
-          <span><b>Reset all progress</b><small>Erase levels, stats and achievements.</small></span>
-          <button id="resetProgress" class="pill danger">Reset</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Stats and achievements -->
-    <section id="screen-progress" class="screen" hidden>
-      <header class="top">
-        <button class="pill back" data-to="home">‹ Home</button>
-        <h2>Stats and achievements</h2>
-        <span class="spacer"></span>
-      </header>
-      <div id="progressBody"></div>
+    <section class="section endcta">
+      <h2>Ready to play?</h2>
+      <a class="button" href="play/">Play free</a>
     </section>
   </main>
 
-  <canvas id="confetti" aria-hidden="true"></canvas>
-  <div id="overlay" class="overlay" hidden>
-    <div class="overlaycard">
-      <div class="big" id="overlayTitle"></div>
-      <p id="overlayText"></p>
-    </div>
-  </div>
-  <div id="toast" class="toast" role="status" hidden></div>
+  <footer class="foot">
+    <p>🦖 Pianosaur · Free and independent · <a href="https://github.com/its-mt/piano-practise">Source code</a></p>
+  </footer>
 
-  <script type="module" src="src/app.js"></script>
+  <script type="module">
+    // The card on this page is drawn by the same code as the cards in the app.
+    import { renderCard } from './play/src/staff.js';
+    import { makeNote } from './play/src/notes.js';
+    renderCard(document.getElementById('demoCard'), { clef: 'treble', note: makeNote(32), beats: 1 }, 'idle');
+  </script>
 </body>
 </html>

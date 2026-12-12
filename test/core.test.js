@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detectPitch } from '../src/pitch.js';
-import { freqToMidi, midiToFreq, makeNote, midiName, pickTarget, isMatch, judgeHold, judgeInterval } from '../src/notes.js';
-import { LEVELS, KEY_LEVELS, TIMING_LEVELS, FIRST_BASS_LEVEL, FIRST_BOTH_CLEFS_LEVEL, FIRST_ACCIDENTALS_LEVEL } from '../src/levels.js';
-import { newSave, loadSave, recordAnswer, recordSong, completeLevel, unlockAchievements, weakestNotes } from '../src/progress.js';
-import { SONGS, parseMelody, songStars } from '../src/songs.js';
-import { NoteTracker } from '../src/tracker.js';
-import { NAME_SYSTEMS, lengthName, levelDesc } from '../src/names.js';
-import { encodeWav, decodeWav } from '../src/wav.js';
-import { analyzeFrame, WINDOW, FRAME_MS } from '../src/listen.js';
+import { detectPitch } from '../play/src/pitch.js';
+import { freqToMidi, midiToFreq, makeNote, midiName, pickTarget, isMatch, judgeHold, judgeInterval } from '../play/src/notes.js';
+import { LEVELS, KEY_LEVELS, TIMING_LEVELS, FIRST_BASS_LEVEL, FIRST_BOTH_CLEFS_LEVEL, FIRST_ACCIDENTALS_LEVEL } from '../play/src/levels.js';
+import { newSave, loadSave, recordAnswer, recordSong, completeLevel, unlockAchievements, weakestNotes } from '../play/src/progress.js';
+import { SONGS, parseMelody, songStars } from '../play/src/songs.js';
+import { NoteTracker } from '../play/src/tracker.js';
+import { NAME_SYSTEMS, lengthName, levelDesc } from '../play/src/names.js';
+import { encodeWav, decodeWav } from '../play/src/wav.js';
+import { analyzeFrame, WINDOW, FRAME_MS } from '../play/src/listen.js';
 
 function synth(freq, sampleRate, harmonics, n = 4096) {
   const buf = new Float32Array(n);
@@ -251,10 +251,10 @@ test('each name system names each length of each level', () => {
       assert.ok(levelDesc(level, system).length > 5);
     }
   }
-  assert.equal(levelDesc(TIMING_LEVELS[0], 'suzuki'), 'Four and Too, 60 beats per minute');
+  assert.equal(levelDesc(TIMING_LEVELS[0], 'bluejello'), 'Four and Too, 60 beats per minute');
   assert.equal(levelDesc(TIMING_LEVELS[1], 'uk'), 'Minim and crotchet, 60 beats per minute');
   assert.equal(levelDesc(TIMING_LEVELS[2], 'us'), 'Whole note, half note and quarter note, 60 beats per minute');
-  assert.equal(levelDesc(TIMING_LEVELS[3], 'suzuki'), 'Blue and Jello, 60 beats per minute');
+  assert.equal(levelDesc(TIMING_LEVELS[3], 'bluejello'), 'Blue and Jello, 60 beats per minute');
   assert.equal(levelDesc(TIMING_LEVELS[6], 'uk'), 'Crotchet, two quavers and four semiquavers, 60 beats per minute');
   assert.equal(levelDesc(KEY_LEVELS[0], 'uk'), 'C and D, treble clef');
 });

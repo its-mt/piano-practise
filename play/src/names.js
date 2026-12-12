@@ -2,14 +2,13 @@
 // The key of `lengths` is the note length in beats.
 // 0.5 is a pattern of two eighth notes. 0.25 is a pattern of four sixteenth notes.
 //
-// "Blue Jello" is the rhythm vocabulary that many Suzuki teachers use.
-// It comes from "Music Mind Games" by Michiko Yurko. "Blue" (quarter note)
+// "Blue Jello" is a rhythm vocabulary from "Music Mind Games" by Michiko Yurko. "Blue" (quarter note)
 // and "Jello" (two eighth notes) and "Huckleberry" (four sixteenth notes)
 // are well documented. "Too", "Three" and "Four" are less well documented:
 // change them here if your teacher uses different words.
 export const NAME_SYSTEMS = {
-  suzuki: {
-    label: 'Blue Jello (Suzuki)',
+  bluejello: {
+    label: 'Blue Jello',
     lengths: { 4: 'Four', 3: 'Three', 2: 'Too', 1: 'Blue', 0.5: 'Jello', 0.25: 'Huckleberry' },
   },
   uk: {
@@ -36,7 +35,7 @@ export const NAME_SYSTEMS = {
   },
 };
 
-export const DEFAULT_SYSTEM = 'suzuki';
+export const DEFAULT_SYSTEM = 'bluejello';
 
 export function lengthName(beats, system) {
   return (NAME_SYSTEMS[system] ?? NAME_SYSTEMS[DEFAULT_SYSTEM]).lengths[beats];

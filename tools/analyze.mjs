@@ -9,10 +9,10 @@
 // --frames also prints the level, pitch and clarity of each frame.
 
 import { readFileSync } from 'node:fs';
-import { decodeWav } from '../src/wav.js';
-import { analyzeFrame, floorForSensitivity, WINDOW, FRAME_MS } from '../src/listen.js';
-import { NoteTracker } from '../src/tracker.js';
-import { midiName } from '../src/notes.js';
+import { decodeWav } from '../play/src/wav.js';
+import { analyzeFrame, floorForSensitivity, WINDOW, FRAME_MS } from '../play/src/listen.js';
+import { NoteTracker } from '../play/src/tracker.js';
+import { midiName } from '../play/src/notes.js';
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--'));
