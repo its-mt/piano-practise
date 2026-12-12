@@ -49,6 +49,7 @@ const settings = {
   keyboard: stored.keyboard ?? false,
   metronome: ['tick', 'tock', 'off'].includes(stored.metronome) ? stored.metronome : 'tick',
   debugRecording: stored.debugRecording ?? false,
+  autoFlip: stored.autoFlip ?? true,
   theme: ['light', 'dark', 'system'].includes(stored.theme) ? stored.theme : 'light',
   accent: ACCENTS.includes(stored.accent) ? stored.accent : 'green',
 };
@@ -61,6 +62,7 @@ let levelErrors = 0; // incorrect answers since the level started
 let target = null;
 let card = null; // the card element that shows the target
 let locked = false; // true during the short pause after a correct answer
+let waiting = false; // true while a correct card waits for a click (auto-flip is off)
 let stateTimer = null;
 let hold = null; // { start, timer } while the user holds the key
 let pattern = null; // { times, timer } while the user plays a rhythm pattern
@@ -168,6 +170,7 @@ function leavePlay() {
   cancelHold();
   cancelPattern();
   hideOverlay();
+  setWaiting(false);
   target = null;
   card = null;
   $('slot').innerHTML = '';
@@ -301,17 +304,47 @@ function succeed(text, answer) {
     confetti($('confetti'), { count: 180, power: 16 });
     pause = 2800;
   }
-  setFeedback(text, 'correct');
-  stateTimer = setTimeout(() => {
-    card?.classList.add('gone');
-    stateTimer = setTimeout(() => {
-      hideOverlay();
-      setFeedback('');
-      nextTarget();
-    }, 280);
-  }, pause);
+  if (settings.autoFlip) {
+    setFeedback(text, 'correct');
+    stateTimer = setTimeout(flipToNext, pause);
+  } else {
+    // The card stays until the player clicks the pile. A level overlay closes after its pause.
+    setFeedback(`${text}. Click the pile for the next card.`, 'correct');
+    stateTimer = setTimeout(hideOverlay, pause);
+    setWaiting(true);
+  }
   afterAnswer();
 }
+
+// Remove the current card, then deal the next card.
+function flipToNext() {
+  clearTimeout(stateTimer);
+  setWaiting(false);
+  hideOverlay();
+  card?.classList.add('gone');
+  stateTimer = setTimeout(() => {
+    setFeedback('');
+    nextTarget();
+  }, 280);
+}
+
+function setWaiting(on) {
+  waiting = on;
+  const pile = $('pile');
+  pile.disabled = !on;
+  pile.classList.toggle('ready', on);
+}
+
+$('pile').addEventListener('click', () => {
+  if (waiting) flipToNext();
+});
+// The Space key and the Enter key also give the next card.
+window.addEventListener('keydown', (e) => {
+  if (!waiting || screen !== 'play' || (e.key !== ' ' && e.key !== 'Enter')) return;
+  if (e.target.closest?.('button, a, input, select')) return;
+  e.preventDefault();
+  flipToNext();
+});
 
 function fail(text, answer) {
   cancelPattern();
@@ -910,6 +943,11 @@ $('anyOctave').addEventListener('input', (e) => {
 $('debugRecording').checked = settings.debugRecording;
 $('debugRecording').addEventListener('input', (e) => {
   settings.debugRecording = e.target.checked;
+  saveSettings();
+});
+$('autoFlip').checked = settings.autoFlip;
+$('autoFlip').addEventListener('input', (e) => {
+  settings.autoFlip = e.target.checked;
   saveSettings();
 });
 $('showKeyboard').checked = settings.keyboard;

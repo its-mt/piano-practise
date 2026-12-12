@@ -22,12 +22,13 @@
     <!-- Home: choose a mode -->
     <section id="screen-home" class="screen">
       <header class="top">
-        <h1>🦖 Pianosaur</h1>
+        <h1 class="brand"><img src="../assets/icon-192.png" alt="" width="40" height="40"><span>Pianosaur</span></h1>
         <div class="topbtns">
           <button id="toProgress" class="pill" aria-label="Stats and achievements">🏆 <span id="achCount">0</span></button>
           <button id="toSettings" class="pill" aria-label="Settings">⚙️</button>
         </div>
       </header>
+      <img class="banner" src="../assets/dinos.webp" alt="" width="2000" height="667">
       <p class="lead">What do you want to practice?</p>
       <div class="modecards">
         <button class="modecard" data-mode="key">
@@ -81,11 +82,11 @@
 
       <div class="stage">
         <div id="slot" class="slot"></div>
-        <div class="pile" aria-hidden="true">
-          <div class="cardback"></div>
-          <div class="cardback"></div>
-          <div class="cardback"></div>
-        </div>
+        <button id="pile" class="pile" tabindex="-1" aria-label="Next card" disabled>
+          <span class="cardback"></span>
+          <span class="cardback"></span>
+          <span class="cardback"></span>
+        </button>
         <div id="praise" class="praise" aria-hidden="true"></div>
       </div>
 
@@ -196,6 +197,10 @@
         <label class="row">
           <span><b>Accept any octave</b><small>A C is correct in each octave.</small></span>
           <input type="checkbox" id="anyOctave">
+        </label>
+        <label class="row">
+          <span><b>Auto-flip cards</b><small>The next card comes automatically after a correct answer. When off, click the pile for the next card.</small></span>
+          <input type="checkbox" id="autoFlip">
         </label>
         <label class="row">
           <span><b>On-screen keyboard</b><small>Show a keyboard below the cards.</small></span>
