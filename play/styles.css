@@ -411,3 +411,34 @@ button.pile.ready:focus-visible { outline: 3px solid var(--accent); outline-offs
 .sectionrow input[type="text"] { flex: 1; min-width: 0; }
 .row input[type="text"] { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
 .row input[type="color"] { width: 44px; height: 38px; padding: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); cursor: pointer; flex: none; }
+
+/* ---------- Games: echo ---------- */
+.echostatus { text-align: center; font-size: 1.25rem; font-weight: 700; min-height: 1.6em; margin: 0 0 14px; }
+.echostatus.correct { color: var(--good); }
+.echostatus.wrong { color: var(--bad); }
+.echocourt { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.echoside { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 12px 14px; background: var(--card); border: 3px solid var(--border); border-radius: 22px; box-shadow: var(--shadow); opacity: 0.6; transition: opacity 0.2s, border-color 0.2s, scale 0.2s; }
+.echoside.active { opacity: 1; border-color: var(--accent); scale: 1.02; }
+.echoside.good { opacity: 1; border-color: var(--good); }
+.echoside.bad { opacity: 1; border-color: var(--bad); }
+.echoside strong { font-size: 1.15rem; }
+.echorole { font-size: 0.8rem; color: var(--accent-text); background: var(--accent-soft); border-radius: 999px; padding: 2px 10px; font-weight: 600; }
+.echocount { font-size: 3.4rem; line-height: 1.1; font-weight: 800; }
+.echocount.bump { animation: echobump 0.22s ease-out; }
+@keyframes echobump { 0% { scale: 1.35; color: var(--accent); } }
+.echodots { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; min-height: 34px; align-content: flex-start; }
+.echodots i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); }
+.echodots i.on { background: var(--accent); border-color: var(--accent); }
+.echodots i.on.extra { background: var(--bad); border-color: var(--bad); }
+.echogap { width: 80%; height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; margin-top: 6px; }
+.echogap div { height: 100%; width: 0; background: var(--hold); }
+.echoball { position: absolute; top: -14px; left: 25%; translate: -50% 0; font-size: 1.7rem; transition: left 0.5s cubic-bezier(0.3, 0, 0.3, 1); pointer-events: none; }
+.echoball[data-side="1"] { left: 75%; }
+.echoball.fly { animation: echofly 0.5s ease-out; }
+@keyframes echofly { 50% { top: -46px; } }
+.echoscore { text-align: center; color: var(--muted); margin: 16px 0; font-size: 1.05rem; }
+.echoscore b { color: var(--ink); font-size: 1.3rem; }
+@media (prefers-reduced-motion: reduce) {
+  .echoball, .echoside { transition: none; }
+  .echoball.fly, .echocount.bump { animation: none; }
+}

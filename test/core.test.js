@@ -10,6 +10,7 @@ import { NAME_SYSTEMS, lengthName, levelDesc } from '../play/src/names.js';
 import { encodeWav, decodeWav } from '../play/src/wav.js';
 import { analyzeFrame, WINDOW, FRAME_MS } from '../play/src/listen.js';
 import { newSpinner, cleanSpinner, loadSpinners, sectionAt, rotationFor, sectionPath, textColor, MAX_SECTIONS, MAX_LABEL } from '../play/src/spinner.js';
+import { EchoGame, loadEcho, MAX_NOTES } from '../play/src/echo.js';
 import { buildRecap, learntLevels, recordRecap, recapStreak, dayBefore, RECAP_CARDS } from '../play/src/recap.js';
 
 function synth(freq, sampleRate, harmonics, n = 4096) {
@@ -493,4 +494,62 @@ test('spinner: geometry and text colour', () => {
   assert.equal(sectionPath(0, 4, 100), 'M0 0L0.00 -100.00A100 100 0 0 1 100.00 0.00Z');
   assert.equal(textColor('#ffffff'), '#111111');
   assert.equal(textColor('#3e63dd'), '#ffffff');
+});
+
+test('echo: a round with the same number of notes is a match', () => {
+  const g = new EchoGame({ gapMs: 2000, resultMs: 2500 });
+  assert.equal(g.active, 0);
+  assert.equal(g.tick(99999), null); // the game waits for the first note
+  assert.equal(g.note(1000), 'note');
+  assert.equal(g.note(1500), 'note');
+  assert.equal(g.note(3000), 'note'); // 1.5 s after the last note: the same turn
+  assert.equal(g.remaining(4000), 1000);
+  assert.equal(g.tick(4999), null);
+  assert.equal(g.tick(5000), 'handover');
+  assert.equal(g.active, 1);
+  assert.equal(g.tick(60000), null); // the game waits for the copier
+  g.note(60000);
+  g.note(60500);
+  assert.equal(g.note(61000), 'note');
+  assert.equal(g.tick(63000), 'result');
+  assert.equal(g.match, true);
+  assert.deepEqual([g.rally, g.best, g.rounds, g.active], [1, 1, 1, null]);
+  assert.equal(g.note(63100), null); // notes during the result are ignored
+  assert.equal(g.tick(65499), null);
+  assert.equal(g.tick(65500), 'round');
+  assert.deepEqual([g.phase, g.leader, g.counts], ['lead-wait', 0, [0, 0]]);
+});
+
+test('echo: too few or too many notes end the rally', () => {
+  const g = new EchoGame({ gapMs: 1000, resultMs: 1000, best: 4 });
+  g.rally = 3;
+  g.note(0);
+  g.note(100);
+  g.tick(1100);
+  g.note(2000);
+  assert.equal(g.tick(3000), 'result'); // 1 note of 2
+  assert.deepEqual([g.match, g.rally, g.best], [false, 0, 4]);
+  g.tick(4000);
+  g.note(5000);
+  g.tick(6000);
+  g.note(7000);
+  assert.equal(g.note(7100), 'result'); // one note too many: the result comes immediately
+  assert.equal(g.match, false);
+});
+
+test('echo: the players take turns to lead, and a long turn ends', () => {
+  const g = new EchoGame({ gapMs: 1000, resultMs: 1000, swap: true });
+  g.note(0);
+  g.tick(1000);
+  assert.equal(g.active, 1);
+  g.note(2000);
+  g.tick(3000);
+  g.tick(4000);
+  assert.deepEqual([g.leader, g.active], [1, 1]);
+  for (let i = 1; i < MAX_NOTES; i++) assert.equal(g.note(5000 + i), 'note');
+  assert.equal(g.note(5100), 'handover');
+  assert.equal(g.active, 0);
+  assert.deepEqual(loadEcho('x'), { swap: false, best: 0 });
+  assert.deepEqual(loadEcho('{"swap":true,"best":7}'), { swap: true, best: 7 });
+  assert.deepEqual(loadEcho('{"swap":1,"best":-2}'), { swap: false, best: 0 });
 });

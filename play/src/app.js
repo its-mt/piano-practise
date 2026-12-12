@@ -19,6 +19,8 @@ import { renderSong } from './songstaff.js';
 import { buildRecap, recordRecap, recapStreak } from './recap.js';
 import { initSpinners, renderSpinnerList, leaveSpinner } from './spinnerui.js';
 import { SPINNERS_KEY, loadSpinners } from './spinner.js';
+import { initEcho, startEcho, leaveEcho, echoNote } from './echoui.js';
+import { ECHO_KEY, loadEcho } from './echo.js';
 import {
   ACHIEVEMENTS,
   newSave,
@@ -36,8 +38,8 @@ const SETTINGS_KEY = 'piano-sight-reader.settings';
 const SAVE_KEY = 'piano-sight-reader.save';
 const KEY_LOW = 36; // C2
 const KEY_HIGH = 84; // C6
-const SCREENS = ['home', 'levels', 'play', 'songs', 'song', 'settings', 'progress', 'spinners', 'spinner', 'spinneredit'];
-const MIC_SCREENS = ['play', 'song']; // the microphone is on only in these screens
+const SCREENS = ['home', 'levels', 'play', 'songs', 'song', 'settings', 'progress', 'spinners', 'spinner', 'spinneredit', 'echo'];
+const MIC_SCREENS = ['play', 'song', 'echo']; // the microphone is on only in these screens
 const MODE_NAMES = { key: 'Key', timing: 'Timing' };
 const PRAISE = ['Good job!', 'Great!', 'Super!', 'Well done!', 'Yes!', 'Perfect!', 'Brilliant!'];
 
@@ -98,6 +100,10 @@ const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(set
 function show(name) {
   if (screen === 'play' && name !== 'play') leavePlay();
   if (screen === 'song' && name !== 'song') leaveSong();
+  if (screen === 'echo' && name !== 'echo') {
+    stopMic();
+    leaveEcho();
+  }
   if (screen === 'spinner' && name !== 'spinner' && name !== 'spinneredit') leaveSpinner();
   screen = name;
   for (const s of SCREENS) $('screen-' + s).hidden = s !== name;
@@ -120,6 +126,8 @@ function renderHome() {
   $('recapProgress').textContent =
     (save.recap.last === today() ? '✓ Done today' : 'Not done today') +
     (days > 1 ? ` · ${days} days in a row` : '');
+  const echoBest = loadEcho(localStorage.getItem(ECHO_KEY)).best;
+  $('echoProgress').textContent = echoBest ? `Best rally: ${echoBest}` : '2 players';
   const spinnerCount = loadSpinners(localStorage.getItem(SPINNERS_KEY)).length;
   $('spinnerProgress').textContent = spinnerCount === 1 ? '1 spinner saved' : `${spinnerCount} spinners saved`;
   $('songsProgress').textContent = `${Object.keys(save.songs).length} of ${SONGS.length} songs complete`;
@@ -150,6 +158,10 @@ for (const btn of document.querySelectorAll('.modecard')) {
   btn.addEventListener('click', () => {
     if (btn.dataset.mode === 'songs') {
       show('songs');
+      return;
+    }
+    if (btn.dataset.mode === 'echo') {
+      enterEcho();
       return;
     }
     if (btn.dataset.mode === 'spinner') {
@@ -196,6 +208,14 @@ async function enterRecap() {
   clearTimeout(stateTimer);
   setFeedback('');
   nextTarget();
+  await startMic();
+}
+
+// Go into the Echo game. This also starts the microphone.
+async function enterEcho() {
+  show('echo');
+  mountMicPanel('echo');
+  startEcho();
   await startMic();
 }
 
@@ -453,6 +473,10 @@ function handleOn(midi, time) {
   $('heard').textContent = midiName(midi);
   if (screen === 'song') {
     songNote(midi);
+    return;
+  }
+  if (screen === 'echo') {
+    echoNote(time);
     return;
   }
   if (locked || !target || time < ignoreUntil) return;
@@ -1042,6 +1066,7 @@ $('resetProgress').addEventListener('click', () => {
 });
 
 initSpinners(show);
+initEcho();
 applySensitivity();
 buildKeyboard();
 show('home');

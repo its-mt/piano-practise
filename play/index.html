@@ -64,6 +64,12 @@
           <span class="desc">Make a wheel with your own sections and colours. Spin it to pick one.</span>
           <em id="spinnerProgress"></em>
         </button>
+        <button class="modecard" data-mode="echo">
+          <span class="emoji">🎾</span>
+          <strong>Echo</strong>
+          <span class="desc">A game for two players. One player plays some notes. The other player copies them.</span>
+          <em id="echoProgress"></em>
+        </button>
       </div>
       <p class="fineprint">
         Free. Your progress is saved in this browser only. It does not move to other devices.
@@ -133,6 +139,41 @@
         <span class="spacer"></span>
       </header>
       <ol id="songGrid" class="levelgrid"></ol>
+    </section>
+
+    <!-- Games: Echo, for two players -->
+    <section id="screen-echo" class="screen" hidden>
+      <header class="top">
+        <button class="pill back" data-to="home">‹ Home</button>
+        <h2>Echo</h2>
+        <button id="echoRestart" class="pill">↺ Restart</button>
+      </header>
+      <p id="echoStatus" class="echostatus" aria-live="polite">&nbsp;</p>
+      <div class="echocourt">
+        <div id="echoSide0" class="echoside">
+          <strong>Player 1</strong>
+          <span id="echoRole0" class="echorole"></span>
+          <b id="echoCount0" class="echocount">0</b>
+          <div id="echoDots0" class="echodots"></div>
+          <div class="echogap"><div id="echoGap0"></div></div>
+        </div>
+        <div id="echoSide1" class="echoside">
+          <strong>Player 2</strong>
+          <span id="echoRole1" class="echorole"></span>
+          <b id="echoCount1" class="echocount">0</b>
+          <div id="echoDots1" class="echodots"></div>
+          <div class="echogap"><div id="echoGap1"></div></div>
+        </div>
+        <span id="echoBall" class="echoball" data-side="0" aria-hidden="true">🎾</span>
+      </div>
+      <p class="echoscore">Rally <b id="echoRally">0</b> · Best <b id="echoBest">0</b></p>
+      <div class="panel">
+        <label class="row">
+          <span><b>Take turns to play first</b><small>After each round, the other player plays first.</small></span>
+          <input type="checkbox" id="echoSwap">
+        </label>
+      </div>
+      <p class="hint">The game counts the notes. It does not check which notes you play. Play one note at a time. A turn ends after 2 seconds with no new note.</p>
     </section>
 
     <!-- Games: the list of saved spinners -->
