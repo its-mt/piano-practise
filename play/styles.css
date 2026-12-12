@@ -1,15 +1,41 @@
-:root {
+/* Colours: a theme (light or dark) and an accent colour. The page sets data-theme and data-accent on <html>. */
+:root, [data-accent="green"] { --a: #2a8038; --a-light: #4aa557; --a-dark: #20692d; }
+[data-accent="blue"] { --a: #1f6fb5; --a-light: #4a9ad8; --a-dark: #17558c; }
+[data-accent="purple"] { --a: #6c5ce7; --a-light: #8f83f0; --a-dark: #5446c4; }
+[data-accent="rose"] { --a: #c8315f; --a-light: #e8577f; --a-dark: #a02049; }
+
+:root, [data-theme="light"] {
   color-scheme: light;
-  --bg: #f6f8fd;
-  --card: #ffffff;
-  --ink: #1f2440;
-  --muted: #7a809b;
-  --border: #e4e8f3;
-  --accent: #6c5ce7;
-  --accent-soft: #efecff;
+  --base: #ffffff; --card: #ffffff;
+  --ink-base: #16221a; --muted-base: #566259;
+  --shadow-c: #1b2b21;
+  --accent-text: var(--a-dark);
+  --done-note: #a3d5a0;
+  --sky1: #cdeaff; --sky2: #eaf7ff; --ground1: #9bd27a; --ground2: #7cc35c;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --base: #121815; --card: #1c2420;
+  --ink-base: #e8f0ea; --muted-base: #9db0a3;
+  --shadow-c: #000000;
+  --accent-text: var(--a-light);
+  --done-note: #5fae6a;
+  --sky1: #1b2a44; --sky2: #2c4167; --ground1: #3b6b3a; --ground2: #2f5a33;
+}
+:root {
+  --bg: color-mix(in srgb, var(--a) 5%, var(--base));
+  --bg-top: color-mix(in srgb, var(--a) 2%, var(--base));
+  --ink: color-mix(in srgb, var(--a) 8%, var(--ink-base));
+  --muted: color-mix(in srgb, var(--a) 10%, var(--muted-base));
+  --border: color-mix(in srgb, var(--a) 16%, var(--base));
+  --line: color-mix(in srgb, var(--a) 24%, var(--base));
+  --track: color-mix(in srgb, var(--a) 14%, var(--base));
+  --accent: var(--a);
+  --accent-soft: color-mix(in srgb, var(--a) 14%, var(--card));
+  --hold: #d97706; /* a note that is held, or the current note of a song: orange, like the volcano */
   --good: #16a765;
   --bad: #e5484d;
-  --shadow: 0 6px 24px rgb(31 36 64 / 0.08);
+  --shadow: 0 6px 24px color-mix(in srgb, var(--shadow-c) 8%, transparent);
   --cw: clamp(130px, 40vw, 230px); /* card width */
   --gap: clamp(14px, 5vw, 40px); /* gap between the card and the pile */
 }
@@ -18,7 +44,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: linear-gradient(180deg, #fbfcff 0%, var(--bg) 100%) fixed;
+  background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg) 100%) fixed;
   color: var(--ink);
   font: 17px/1.45 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, sans-serif;
 }
@@ -43,15 +69,15 @@ button { cursor: pointer; }
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 7px 14px;
-  box-shadow: 0 2px 8px rgb(31 36 64 / 0.05);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow-c) 5%, transparent);
   transition: translate 0.15s, box-shadow 0.15s;
 }
-.pill:hover { translate: 0 -1px; box-shadow: 0 4px 12px rgb(31 36 64 / 0.1); }
+.pill:hover { translate: 0 -1px; box-shadow: 0 4px 12px color-mix(in srgb, var(--shadow-c) 10%, transparent); }
 .pill.danger { color: var(--bad); }
 .spacer { width: 1px; }
 .lead { color: var(--muted); margin: 0 0 18px; font-size: 1.05rem; }
 .fineprint { color: var(--muted); font-size: 0.82rem; margin: 26px 0 0; text-align: center; }
-.fineprint a { color: var(--accent); }
+.fineprint a { color: var(--accent-text); }
 
 /* ---------- Home ---------- */
 .modecards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
@@ -65,11 +91,11 @@ button { cursor: pointer; }
   box-shadow: var(--shadow);
   transition: translate 0.2s, box-shadow 0.2s;
 }
-.modecard:hover { translate: 0 -4px; box-shadow: 0 14px 34px rgb(108 92 231 / 0.18); }
+.modecard:hover { translate: 0 -4px; box-shadow: 0 14px 34px color-mix(in srgb, var(--a) 18%, transparent); }
 .modecard .emoji { font-size: 2.4rem; line-height: 1; margin-bottom: 6px; }
 .modecard strong { font-size: 1.35rem; }
 .modecard .desc { color: var(--muted); }
-.modecard em { font-style: normal; margin-top: 10px; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 3px 12px; font-size: 0.85rem; font-weight: 600; }
+.modecard em { font-style: normal; margin-top: 10px; color: var(--accent-text); background: var(--accent-soft); border-radius: 999px; padding: 3px 12px; font-size: 0.85rem; font-weight: 600; }
 
 /* ---------- Levels ---------- */
 .levelgrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
@@ -81,24 +107,24 @@ button { cursor: pointer; }
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 14px;
-  box-shadow: 0 2px 10px rgb(31 36 64 / 0.05);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--shadow-c) 5%, transparent);
   transition: translate 0.15s, box-shadow 0.15s;
 }
-.leveltile:not(:disabled):hover { translate: 0 -3px; box-shadow: 0 10px 24px rgb(108 92 231 / 0.16); }
+.leveltile:not(:disabled):hover { translate: 0 -3px; box-shadow: 0 10px 24px color-mix(in srgb, var(--a) 16%, transparent); }
 .leveltile .num {
   grid-row: span 2;
   width: 42px; height: 42px; border-radius: 50%;
   display: grid; place-items: center;
   font-weight: 700; font-size: 1.1rem;
-  background: var(--accent-soft); color: var(--accent);
+  background: var(--accent-soft); color: var(--accent-text);
 }
 .leveltile .ldesc { font-size: 0.9rem; line-height: 1.3; }
 .leveltile .lstate { font-size: 0.78rem; color: var(--muted); }
-.leveltile.done .num { background: #e3f7ed; color: var(--good); }
+.leveltile.done .num { background: color-mix(in srgb, var(--good) 16%, var(--card)); color: var(--good); }
 .leveltile.current { border-color: var(--accent); }
 .leveltile.current .num { background: var(--accent); color: #fff; }
 .leveltile:disabled { opacity: 0.5; cursor: default; box-shadow: none; }
-.leveltile:disabled .num { background: #eef0f6; color: var(--muted); }
+.leveltile:disabled .num { background: var(--track); color: var(--muted); }
 
 /* ---------- Play ---------- */
 .playtitle { text-align: center; }
@@ -108,8 +134,8 @@ button { cursor: pointer; }
 @keyframes bump {
   50% { scale: 1.25; }
 }
-.progress { height: 10px; background: #e9ecf6; border-radius: 5px; overflow: hidden; }
-#progressFill { height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, var(--accent), #a29bfe); transition: width 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.progress { height: 10px; background: var(--track); border-radius: 5px; overflow: hidden; }
+#progressFill { height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, var(--a), var(--a-light)); transition: width 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); }
 .hint { color: var(--muted); text-align: center; margin: 12px 0 0; font-size: 0.92rem; }
 
 .stage {
@@ -121,7 +147,7 @@ button { cursor: pointer; }
   margin: 26px 0 14px;
 }
 .slot, .pile { position: relative; width: var(--cw); aspect-ratio: 5 / 7; }
-.slot { perspective: 1200px; border-radius: 16px; outline: 2px dashed #dfe3f0; outline-offset: -2px; }
+.slot { perspective: 1200px; border-radius: 16px; outline: 2px dashed var(--line); outline-offset: -2px; }
 
 .card {
   position: absolute; inset: 0;
@@ -147,9 +173,9 @@ button { cursor: pointer; }
   border-radius: 16px;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  box-shadow: 0 10px 28px rgb(31 36 64 / 0.16);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--shadow-c) 16%, transparent);
 }
-.front { background: #fff; border: 1px solid var(--border); overflow: hidden; transition: box-shadow 0.2s; }
+.front { --ink: #1b2b21; background: #fff; border: 1px solid var(--border); overflow: hidden; transition: box-shadow 0.2s; }
 .card.win .front { box-shadow: 0 0 0 4px rgb(22 167 101 / 0.35), 0 10px 28px rgb(22 167 101 / 0.3); }
 .front svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .corner { position: absolute; font-size: calc(var(--cw) * 0.1); line-height: 1; color: var(--accent); font-weight: 700; }
@@ -163,7 +189,7 @@ button { cursor: pointer; }
     radial-gradient(circle at center, #fff 0 17%, transparent 17.5%),
     repeating-linear-gradient(45deg, rgb(255 255 255 / 0.22) 0 5px, transparent 5px 14px),
     repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.22) 0 5px, transparent 5px 14px),
-    linear-gradient(160deg, #7d6ff0, #5a49d6);
+    linear-gradient(160deg, var(--a-light), var(--a-dark));
   border: calc(var(--cw) * 0.045) solid #fff;
   outline: 1px solid var(--border);
 }
@@ -175,7 +201,7 @@ button { cursor: pointer; }
   font-size: calc(var(--cw) * 0.3);
   color: var(--accent);
 }
-.cardback { position: absolute; inset: 0; border-radius: 16px; box-shadow: 0 4px 12px rgb(31 36 64 / 0.14); }
+.cardback { position: absolute; inset: 0; border-radius: 16px; box-shadow: 0 4px 12px color-mix(in srgb, var(--shadow-c) 14%, transparent); }
 .cardback:nth-child(1) { translate: 8px 8px; rotate: 3deg; }
 .cardback:nth-child(2) { translate: 4px 4px; rotate: -2deg; }
 
@@ -185,7 +211,7 @@ button { cursor: pointer; }
 .front .note text { fill: currentColor; }
 .front .note line { stroke: currentColor; stroke-width: 1.5; }
 .front .note .hole { fill: #fff; }
-.front .note.holding { color: var(--accent); }
+.front .note.holding { color: var(--hold); }
 .front .note.correct { color: var(--good); }
 .front .note.wrong { color: var(--bad); }
 
@@ -211,14 +237,14 @@ button { cursor: pointer; }
 .feedback.wrong { color: var(--bad); }
 
 .metro { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 auto 12px; color: var(--muted); font-size: 0.88rem; }
-.beatlight { width: 26px; height: 26px; border-radius: 50%; background: #e3e6f2; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--border); }
+.beatlight { width: 26px; height: 26px; border-radius: 50%; background: var(--track); border: 2px solid var(--card); box-shadow: 0 0 0 1px var(--border); }
 .beatlight.flash { animation: beatflash 0.28s ease-out; }
 @keyframes beatflash {
-  0% { background: var(--accent); scale: 1.5; box-shadow: 0 0 0 8px rgb(108 92 231 / 0.25); }
+  0% { background: var(--accent); scale: 1.5; box-shadow: 0 0 0 8px color-mix(in srgb, var(--a) 25%, transparent); }
 }
 .slot.beat { animation: slotbeat 0.28s ease-out; }
 @keyframes slotbeat {
-  0% { box-shadow: 0 0 0 6px rgb(108 92 231 / 0.22); }
+  0% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--a) 22%, transparent); }
 }
 @keyframes pulse {
   0% { opacity: 1; scale: 1.3; }
@@ -226,28 +252,28 @@ button { cursor: pointer; }
 }
 
 .micbar { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
-.micdot { width: 9px; height: 9px; border-radius: 50%; background: #c9cee0; }
+.micdot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
 .micdot.on { background: var(--good); animation: pulse 1.6s infinite; }
 .micdot.err { background: var(--bad); }
-.meter { width: 90px; height: 6px; background: #e9ecf6; border-radius: 3px; overflow: hidden; }
+.meter { width: 90px; height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; }
 #level { height: 100%; width: 0; background: var(--good); }
 .heard { min-width: 2.8em; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .error { color: var(--bad); text-align: center; margin: 8px 0; font-size: 0.9rem; }
 
 #keyboard { width: 100%; height: auto; margin-top: 16px; display: block; }
-#keyboard rect { stroke: #9aa0b8; stroke-width: 0.6; cursor: pointer; }
+#keyboard rect { stroke: #94a38e; stroke-width: 0.6; cursor: pointer; }
 #keyboard .white { fill: #fff; }
-#keyboard .black { fill: #2a2e45; }
-#keyboard .white:hover { fill: var(--accent-soft); }
-#keyboard .black:hover { fill: #4a4f70; }
+#keyboard .black { fill: #26372c; }
+#keyboard .white:hover { fill: color-mix(in srgb, var(--a) 18%, #fff); }
+#keyboard .black:hover { fill: #3e4f44; }
 #keyboard rect.lit { fill: var(--accent); }
-#keyboard circle { fill: #b0b5cb; pointer-events: none; }
+#keyboard circle { fill: #a9b8a3; pointer-events: none; }
 
 /* ---------- Songs ---------- */
 .scene {
   position: relative; height: 150px; overflow: hidden;
   border-radius: 20px; border: 1px solid var(--border);
-  background: linear-gradient(180deg, #cdeaff 0%, #eaf7ff 70%);
+  background: linear-gradient(180deg, var(--sky1) 0%, var(--sky2) 70%);
   box-shadow: var(--shadow);
   font-size: 34px; line-height: 1;
 }
@@ -262,7 +288,7 @@ button { cursor: pointer; }
 .scene .volcano { left: -6px; bottom: 26px; font-size: 64px; }
 .scene .plant { bottom: 30px; font-size: 26px; translate: -50% 0; }
 .scene .goal { right: 6px; bottom: 28px; font-size: 44px; }
-.scene .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: linear-gradient(180deg, #9bd27a, #7cc35c); }
+.scene .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: linear-gradient(180deg, var(--ground1), var(--ground2)); }
 .lava {
   position: absolute; left: 0; bottom: 0; height: 44px; width: 0;
   background: linear-gradient(180deg, #ff9f43, #ee5253);
@@ -295,8 +321,8 @@ button { cursor: pointer; }
 .snote line { stroke: currentColor !important; stroke-width: 1.5; }
 .snote text { fill: currentColor !important; }
 .snote .hole { fill: var(--card); }
-.snote.done { color: #a7dcc0; }
-.snote.current { color: var(--accent); }
+.snote.done { color: var(--done-note); }
+.snote.current { color: var(--hold); }
 .snote.wrong { color: var(--bad); }
 .stars { font-size: 0.85rem; letter-spacing: 1px; }
 
@@ -328,17 +354,17 @@ button { cursor: pointer; }
 
 /* ---------- Overlays ---------- */
 #confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 30; }
-.overlay { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(246 248 253 / 0.7); backdrop-filter: blur(3px); z-index: 20; animation: fade 0.25s; }
+.overlay { position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(3px); z-index: 20; animation: fade 0.25s; }
 @keyframes fade {
   from { opacity: 0; }
 }
-.overlaycard { background: var(--card); border-radius: 26px; padding: 30px 40px; text-align: center; box-shadow: 0 20px 60px rgb(108 92 231 / 0.25); animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); max-width: 86vw; }
+.overlaycard { background: var(--card); border-radius: 26px; padding: 30px 40px; text-align: center; box-shadow: 0 20px 60px color-mix(in srgb, var(--a) 25%, transparent); animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); max-width: 86vw; }
 @keyframes pop {
   from { scale: 0.5; opacity: 0; }
 }
-.overlaycard .big { font-size: 2.2rem; font-weight: 800; color: var(--accent); }
+.overlaycard .big { font-size: 2.2rem; font-weight: 800; color: var(--accent-text); }
 .overlaycard p { margin: 6px 0 0; color: var(--muted); }
-.toast { position: fixed; left: 50%; bottom: 24px; translate: -50% 0; background: var(--ink); color: #fff; padding: 10px 20px; border-radius: 999px; font-weight: 700; text-align: center; box-shadow: 0 8px 24px rgb(31 36 64 / 0.3); z-index: 40; white-space: pre-line; animation: toast 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.toast { position: fixed; left: 50%; bottom: 24px; translate: -50% 0; background: var(--ink); color: var(--base); padding: 10px 20px; border-radius: 999px; font-weight: 700; text-align: center; box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow-c) 30%, transparent); z-index: 40; white-space: pre-line; animation: toast 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes toast {
   from { translate: -50% 40px; opacity: 0; }
 }

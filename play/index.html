@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pianosaur – Play</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🦖%3C/text%3E%3C/svg%3E">
+  <script>
+    // Set the theme before the page shows, so that it does not flash.
+    try {
+      var st = JSON.parse(localStorage.getItem('piano-sight-reader.settings') || '{}');
+      var dark = st.theme === 'dark' || (st.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.documentElement.dataset.accent = st.accent || 'green';
+    } catch (e) {}
+  </script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -147,6 +156,25 @@
         <h2>Settings</h2>
         <span class="spacer"></span>
       </header>
+      <div class="panel">
+        <label class="row">
+          <span><b>Theme</b><small>Light, dark, or the same as your device.</small></span>
+          <select id="theme">
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+            <option value="system">Same as device</option>
+          </select>
+        </label>
+        <label class="row">
+          <span><b>Colour</b><small>The main colour of the app.</small></span>
+          <select id="accent">
+            <option value="green">Dinosaur green</option>
+            <option value="blue">Ocean blue</option>
+            <option value="purple">Grape purple</option>
+            <option value="rose">Berry rose</option>
+          </select>
+        </label>
+      </div>
       <div class="panel">
         <label class="row">
           <span><b>Length names</b><small>The words for the note lengths.</small></span>

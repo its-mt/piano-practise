@@ -1,6 +1,8 @@
 // Confetti on a full-screen canvas.
 
-const COLORS = ['#6c5ce7', '#00b894', '#fdcb6e', '#ff7675', '#74b9ff', '#fd79a8'];
+const OTHER_COLORS = ['#8bc34a', '#f5c542', '#ff8a3d', '#4fc3f7', '#ff6b81'];
+// The first colour is the accent colour of the page.
+const colors = () => [getComputedStyle(document.documentElement).getPropertyValue('--a').trim() || '#2a8038', ...OTHER_COLORS];
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let canvas = null;
@@ -44,6 +46,7 @@ export function confetti(target, { count = 120, x, y, power = 12 } = {}) {
   canvas.height = innerHeight;
   const ox = x ?? innerWidth / 2;
   const oy = y ?? innerHeight / 3;
+  const palette = colors();
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2;
     const v = power * (0.3 + Math.random() * 0.7);
@@ -55,7 +58,7 @@ export function confetti(target, { count = 120, x, y, power = 12 } = {}) {
       size: 6 + Math.random() * 6,
       angle: Math.random() * Math.PI,
       spin: (Math.random() - 0.5) * 0.4,
-      color: COLORS[i % COLORS.length],
+      color: palette[i % palette.length],
       life: 70 + Math.random() * 50,
     });
   }

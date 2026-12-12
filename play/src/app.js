@@ -38,6 +38,9 @@ const MIC_SCREENS = ['play', 'song']; // the microphone is on only in these scre
 const MODE_NAMES = { key: 'Key', timing: 'Timing' };
 const PRAISE = ['Good job!', 'Great!', 'Super!', 'Well done!', 'Yes!', 'Perfect!', 'Brilliant!'];
 
+const ACCENTS = ['green', 'blue', 'purple', 'rose'];
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+
 const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
 const settings = {
   anyOctave: stored.anyOctave ?? false,
@@ -46,6 +49,8 @@ const settings = {
   keyboard: stored.keyboard ?? false,
   metronome: ['tick', 'tock', 'off'].includes(stored.metronome) ? stored.metronome : 'tick',
   debugRecording: stored.debugRecording ?? false,
+  theme: ['light', 'dark', 'system'].includes(stored.theme) ? stored.theme : 'light',
+  accent: ACCENTS.includes(stored.accent) ? stored.accent : 'green',
 };
 let save = loadSave(localStorage.getItem(SAVE_KEY));
 
@@ -69,6 +74,14 @@ const scoresPitch = () => mode() === 'key' || !!level().pitch;
 const scoresLength = () => mode() === 'timing';
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD
 const persist = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+// The theme and the accent colour are CSS attributes of the <html> element.
+function applyAppearance() {
+  const dark = settings.theme === 'dark' || (settings.theme === 'system' && darkQuery.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.accent = settings.accent;
+}
+darkQuery.addEventListener('change', applyAppearance);
+applyAppearance();
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
 // ---------- Screens ----------
@@ -864,6 +877,18 @@ $('names').innerHTML = Object.entries(NAME_SYSTEMS)
 $('names').value = settings.names;
 $('names').addEventListener('input', (e) => {
   settings.names = e.target.value;
+  saveSettings();
+});
+$('theme').value = settings.theme;
+$('theme').addEventListener('input', (e) => {
+  settings.theme = e.target.value;
+  applyAppearance();
+  saveSettings();
+});
+$('accent').value = settings.accent;
+$('accent').addEventListener('input', (e) => {
+  settings.accent = e.target.value;
+  applyAppearance();
   saveSettings();
 });
 $('metronome').value = settings.metronome;
