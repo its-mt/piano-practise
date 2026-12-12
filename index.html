@@ -74,10 +74,9 @@
       </div>
 
       <p id="feedback" class="feedback" aria-live="polite">&nbsp;</p>
-      <div id="beats" class="beats" hidden>
-        <span id="pulse" class="pulse" title="Tempo"></span>
-        <div class="beatbar" title="Hold time, 4 beats"><div id="beatfill"></div><i></i><i></i><i></i><i></i></div>
-        <span id="beatcount">0.0 beats</span>
+      <div id="metro" class="metro" hidden>
+        <span id="beatLight" class="beatlight"></span>
+        <span id="bpmText"></span>
       </div>
 
       <!-- The app moves this panel into the screen that uses the microphone. -->
@@ -145,6 +144,14 @@
         <label class="row">
           <span><b>Length names</b><small>The words for the note lengths.</small></span>
           <select id="names"></select>
+        </label>
+        <label class="row">
+          <span><b>Metronome sound</b><small>Use "Tick" with speakers. "Tock" can disturb the microphone, so use it with headphones.</small></span>
+          <select id="metronome">
+            <option value="tick">Tick</option>
+            <option value="tock">Tock</option>
+            <option value="off">Off (flash only)</option>
+          </select>
         </label>
         <label class="row">
           <span><b>Microphone sensitivity</b><small>Increase it if the app does not hear the piano.</small></span>

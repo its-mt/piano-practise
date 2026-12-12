@@ -5,6 +5,7 @@ import {
   pickTarget,
   isMatch,
   judgeHold,
+  holdTolerance,
   judgeInterval,
   PATTERN_TOLERANCE,
 } from './notes.js';
@@ -44,6 +45,7 @@ const settings = {
   sensitivity: stored.sensitivity ?? 6,
   names: NAME_SYSTEMS[stored.names] ? stored.names : DEFAULT_SYSTEM,
   keyboard: stored.keyboard ?? false,
+  metronome: ['tick', 'tock', 'off'].includes(stored.metronome) ? stored.metronome : 'tick',
 };
 let save = loadSave(localStorage.getItem(SAVE_KEY));
 
@@ -149,6 +151,7 @@ async function enterLevel(n) {
 function leavePlay() {
   stopMic();
   clearTimeout(stateTimer);
+  stopMetronome();
   cancelHold();
   cancelPattern();
   hideOverlay();
@@ -207,7 +210,6 @@ function nextTarget() {
   cancelPattern();
   target = pickTarget(level(), target);
   locked = false;
-  showBeats(0);
   dealCard();
 }
 
@@ -227,10 +229,12 @@ function renderPlay() {
     : scoresPitch()
       ? 'Play the note. Hold it for its length.'
       : 'Play any key. Hold it for the length of the note.';
+  if (scoresLength()) hint += ' One beat is one tick of the metronome.';
   if (level().lengths?.some((b) => b < 1)) hint += ' Tap the notes with a beam in one beat.';
   $('hint').textContent = hint;
-  $('beats').hidden = !scoresLength();
-  if (level().bpm) $('pulse').style.animationDuration = 60 / level().bpm + 's';
+  $('metro').hidden = !scoresLength();
+  if (scoresLength()) $('bpmText').textContent = `${level().bpm} beats per minute`;
+  setMetronome(scoresLength() ? level().bpm : 0);
 }
 
 // Start the current level: new card, no points.
@@ -313,14 +317,9 @@ function beatsBetween(start, end) {
   return ((end - start) / 1000) * (level().bpm / 60);
 }
 
-function showBeats(beats) {
-  $('beatfill').style.width = Math.min(100, (beats / 4) * 100) + '%';
-  $('beatcount').textContent = beats.toFixed(1) + ' beats';
-}
-
 function cancelHold() {
   if (!hold) return;
-  clearInterval(hold.timer);
+  clearTimeout(hold.timer);
   hold = null;
 }
 
@@ -353,11 +352,10 @@ function handleOn(midi, time) {
   setCardState('holding');
   setFeedback('Hold…');
   const start = time;
-  const timer = setInterval(() => {
-    const beats = beatsBetween(start, performance.now());
-    showBeats(beats);
-    if (judgeHold(beats, target.beats) === 'long') endHold(beats);
-  }, 30);
+  // End the hold without a release when it is longer than the permitted time.
+  const maxBeats = target.beats + holdTolerance(target.beats) + 0.02;
+  const maxMs = (maxBeats * 60000) / level().bpm - (performance.now() - start);
+  const timer = setTimeout(() => endHold(beatsBetween(start, performance.now())), maxMs);
   hold = { start, timer };
 }
 
@@ -386,8 +384,6 @@ function patternStrike(time, note) {
     }
   }
   times.push(time);
-  $('beatfill').style.width = (25 * times.length) / count + '%';
-  $('beatcount').textContent = `${times.length} of ${count} notes`;
   if (times.length === count) {
     succeed(`Correct: ${lengthName(target.beats, settings.names)}`, answer);
     return;
@@ -409,7 +405,6 @@ function handleOff(time) {
 
 function endHold(beats) {
   cancelHold();
-  showBeats(beats);
   const verdict = judgeHold(beats, target.beats);
   const held = beats.toFixed(1);
   const answer = {
@@ -423,6 +418,69 @@ function endHold(beats) {
     const unit = target.beats === 1 ? 'beat' : 'beats';
     fail(`Too ${verdict}: ${held} of ${target.beats} ${unit}. Try again.`, answer);
   }
+}
+
+// ---------- Metronome ----------
+// A flash and a short sound on each beat, in Timing mode.
+//
+// The microphone hears the sound of the metronome. Thus the default sound is a
+// "tick" at 4800 Hz, and the microphone path has a low-pass filter that removes
+// it (see startMic). The "tock" sound is in the range of the piano notes. It can
+// start or end a note in the analysis, so it is for use with headphones.
+
+const TICK_HZ = 4800;
+let metro = null; // { bpm, timer, next }
+let outCtx = null; // audio context for the metronome sound
+
+function playBeatSound() {
+  if (settings.metronome === 'off') return;
+  outCtx ??= new AudioContext();
+  if (outCtx.state === 'suspended') outCtx.resume();
+  const t = outCtx.currentTime;
+  const osc = outCtx.createOscillator();
+  const gain = outCtx.createGain();
+  if (settings.metronome === 'tock') {
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(900, t);
+    osc.frequency.exponentialRampToValueAtTime(450, t + 0.06);
+    gain.gain.setValueAtTime(0.6, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+  } else {
+    osc.frequency.setValueAtTime(TICK_HZ, t);
+    gain.gain.setValueAtTime(0.4, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+  }
+  osc.connect(gain).connect(outCtx.destination);
+  osc.start(t);
+  osc.stop(t + 0.12);
+}
+
+function beat() {
+  restartAnimation($('beatLight'), 'flash');
+  restartAnimation($('slot'), 'beat');
+  playBeatSound();
+}
+
+/** Start the metronome at `bpm`, or stop it if `bpm` is 0. */
+function setMetronome(bpm) {
+  if ((metro?.bpm ?? 0) === bpm) return;
+  stopMetronome();
+  if (!bpm) return;
+  const period = 60000 / bpm;
+  metro = { bpm, next: performance.now() + period, timer: null };
+  const loop = () => {
+    beat();
+    // Schedule from the planned time, so that timer errors do not add up.
+    metro.next += period;
+    metro.timer = setTimeout(loop, Math.max(0, metro.next - performance.now()));
+  };
+  metro.timer = setTimeout(loop, period);
+}
+
+function stopMetronome() {
+  if (!metro) return;
+  clearTimeout(metro.timer);
+  metro = null;
 }
 
 // ---------- Songs ----------
@@ -661,7 +719,15 @@ async function startMic() {
     await ctx.resume();
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 4096;
-    ctx.createMediaStreamSource(stream).connect(analyser);
+    // Two low-pass filters remove the metronome tick (4800 Hz) from the analysis.
+    // The highest piano note in the app is C6 (1047 Hz), so the notes pass.
+    const lowpass = [0, 1].map(() => {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 1800;
+      return f;
+    });
+    ctx.createMediaStreamSource(stream).connect(lowpass[0]).connect(lowpass[1]).connect(analyser);
     const buf = new Float32Array(analyser.fftSize);
     const timer = setInterval(() => micFrame(analyser, buf, ctx.sampleRate), FRAME_MS);
     audio = { ctx, stream, timer };
@@ -765,6 +831,11 @@ $('names').innerHTML = Object.entries(NAME_SYSTEMS)
 $('names').value = settings.names;
 $('names').addEventListener('input', (e) => {
   settings.names = e.target.value;
+  saveSettings();
+});
+$('metronome').value = settings.metronome;
+$('metronome').addEventListener('input', (e) => {
+  settings.metronome = e.target.value;
   saveSettings();
 });
 $('sensitivity').value = settings.sensitivity;

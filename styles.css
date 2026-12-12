@@ -208,17 +208,20 @@ button { cursor: pointer; }
 .feedback.correct { color: var(--good); }
 .feedback.wrong { color: var(--bad); }
 
-.beats { display: flex; align-items: center; gap: 10px; max-width: 420px; margin: 0 auto 12px; }
-.pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); animation: pulse 1s infinite; }
+.metro { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 auto 12px; color: var(--muted); font-size: 0.88rem; }
+.beatlight { width: 26px; height: 26px; border-radius: 50%; background: #e3e6f2; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--border); }
+.beatlight.flash { animation: beatflash 0.28s ease-out; }
+@keyframes beatflash {
+  0% { background: var(--accent); scale: 1.5; box-shadow: 0 0 0 8px rgb(108 92 231 / 0.25); }
+}
+.slot.beat { animation: slotbeat 0.28s ease-out; }
+@keyframes slotbeat {
+  0% { box-shadow: 0 0 0 6px rgb(108 92 231 / 0.22); }
+}
 @keyframes pulse {
   0% { opacity: 1; scale: 1.3; }
   35%, 100% { opacity: 0.2; scale: 0.8; }
 }
-.beatbar { position: relative; flex: 1; height: 14px; display: grid; grid-template-columns: repeat(4, 1fr); background: #e9ecf6; border-radius: 7px; overflow: hidden; }
-.beatbar i { border-left: 2px solid #fff; position: relative; }
-.beatbar i:first-of-type { border-left: 0; }
-#beatfill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); opacity: 0.7; }
-#beatcount { min-width: 5.5em; font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .micbar { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
 .micdot { width: 9px; height: 9px; border-radius: 50%; background: #c9cee0; }
