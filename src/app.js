@@ -1,0 +1,796 @@
+import { detectPitch, rms } from './pitch.js';
+import {
+  freqToMidi,
+  midiName,
+  pickTarget,
+  isMatch,
+  judgeHold,
+  judgeInterval,
+  PATTERN_TOLERANCE,
+} from './notes.js';
+import { NAME_SYSTEMS, DEFAULT_SYSTEM, lengthName, levelDesc } from './names.js';
+import { NoteTracker } from './tracker.js';
+import { renderCard, CARD_VIEWBOX } from './staff.js';
+import { confetti } from './confetti.js';
+import { LEVELS, GOAL } from './levels.js';
+import { SONGS, songStars } from './songs.js';
+import { renderSong } from './songstaff.js';
+import {
+  ACHIEVEMENTS,
+  newSave,
+  loadSave,
+  recordAnswer,
+  recordSong,
+  completeLevel,
+  unlockAchievements,
+  accuracy,
+  weakestNotes,
+} from './progress.js';
+
+const $ = (id) => document.getElementById(id);
+const SETTINGS_KEY = 'piano-sight-reader.settings';
+const SAVE_KEY = 'piano-sight-reader.save';
+const FRAME_MS = 40;
+const KEY_LOW = 36; // C2
+const KEY_HIGH = 84; // C6
+const SCREENS = ['home', 'levels', 'play', 'songs', 'song', 'settings', 'progress'];
+const MIC_SCREENS = ['play', 'song']; // the microphone is on only in these screens
+const MODE_NAMES = { key: 'Key', timing: 'Timing' };
+const PRAISE = ['Good job!', 'Great!', 'Super!', 'Well done!', 'Yes!', 'Perfect!', 'Brilliant!'];
+
+const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+const settings = {
+  anyOctave: stored.anyOctave ?? false,
+  sensitivity: stored.sensitivity ?? 6,
+  names: NAME_SYSTEMS[stored.names] ? stored.names : DEFAULT_SYSTEM,
+  keyboard: stored.keyboard ?? false,
+};
+let save = loadSave(localStorage.getItem(SAVE_KEY));
+
+let screen = 'home';
+let streak = 0; // correct answers in sequence, in this visit
+let points = 0; // points in the current level
+let levelErrors = 0; // incorrect answers since the level started
+let target = null;
+let card = null; // the card element that shows the target
+let locked = false; // true during the short pause after a correct answer
+let stateTimer = null;
+let hold = null; // { start, timer } while the user holds the key
+let pattern = null; // { times, timer } while the user plays a rhythm pattern
+let ignoreUntil = 0; // ignore keys until this time, after an incorrect pattern
+
+const mode = () => save.mode;
+const levelNo = () => save.levels[mode()].current;
+const level = () => LEVELS[mode()][levelNo() - 1];
+const desc = (lv = level()) => levelDesc(lv, settings.names);
+const scoresPitch = () => mode() === 'key' || !!level().pitch;
+const scoresLength = () => mode() === 'timing';
+const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD
+const persist = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+
+// ---------- Screens ----------
+
+function show(name) {
+  if (screen === 'play' && name !== 'play') leavePlay();
+  if (screen === 'song' && name !== 'song') leaveSong();
+  screen = name;
+  for (const s of SCREENS) $('screen-' + s).hidden = s !== name;
+  if (name === 'home') renderHome();
+  if (name === 'levels') renderLevels();
+  if (name === 'songs') renderSongs();
+  if (name === 'progress') renderProgress();
+  scrollTo(0, 0);
+}
+
+function renderHome() {
+  for (const m of ['key', 'timing']) {
+    const count = LEVELS[m].length;
+    $(m + 'Progress').textContent = save.done[m]
+      ? `All ${count} levels complete`
+      : `Level ${save.levels[m].unlocked} of ${count}`;
+  }
+  $('songsProgress').textContent = `${Object.keys(save.songs).length} of ${SONGS.length} songs complete`;
+  $('achCount').textContent = Object.keys(save.achievements).length;
+}
+
+function renderLevels() {
+  const lv = save.levels[mode()];
+  const count = LEVELS[mode()].length;
+  $('levelsTitle').textContent = `${MODE_NAMES[mode()]} levels`;
+  $('levelGrid').innerHTML = LEVELS[mode()]
+    .map((l, i) => {
+      const n = i + 1;
+      const isDone = n < lv.unlocked || (n === count && save.done[mode()]);
+      const isLocked = n > lv.unlocked;
+      const state = isLocked ? '🔒 Locked' : isDone ? '✓ Complete' : '▶ Play';
+      const cls = isDone ? 'done' : isLocked ? '' : 'current';
+      return `<li><button class="leveltile ${cls}" data-level="${n}" ${isLocked ? 'disabled' : ''}>
+        <span class="num">${n}</span>
+        <span class="ldesc">${desc(l)}</span>
+        <span class="lstate">${state}</span>
+      </button></li>`;
+    })
+    .join('');
+}
+
+for (const btn of document.querySelectorAll('.modecard')) {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.mode === 'songs') {
+      show('songs');
+      return;
+    }
+    save.mode = btn.dataset.mode;
+    persist();
+    show('levels');
+  });
+}
+for (const btn of document.querySelectorAll('.back')) {
+  btn.addEventListener('click', () => show(btn.dataset.to));
+}
+$('toSettings').addEventListener('click', () => show('settings'));
+$('toProgress').addEventListener('click', () => show('progress'));
+$('levelGrid').addEventListener('click', (e) => {
+  const tile = e.target.closest('.leveltile');
+  if (tile && !tile.disabled) enterLevel(Number(tile.dataset.level));
+});
+
+// Go into a level. This also starts the microphone.
+async function enterLevel(n) {
+  save.levels[mode()].current = n;
+  persist();
+  show('play');
+  mountMicPanel('play');
+  startLevel();
+  await startMic();
+}
+
+// Leave the play screen. This also stops the microphone.
+function leavePlay() {
+  stopMic();
+  clearTimeout(stateTimer);
+  cancelHold();
+  cancelPattern();
+  hideOverlay();
+  target = null;
+  card = null;
+  $('slot').innerHTML = '';
+}
+
+// Move the microphone panel (status, error and keyboard) into a screen.
+function mountMicPanel(name) {
+  $('screen-' + name).append($('micPanel'));
+  // An SVG element has no `hidden` property, only the attribute.
+  $('keyboard').toggleAttribute('hidden', !settings.keyboard);
+}
+
+// ---------- Flashcards ----------
+
+function dealCard() {
+  const slot = $('slot');
+  slot.innerHTML = '';
+  card = document.createElement('div');
+  card.className = 'card deal';
+  card.innerHTML = `
+    <div class="face rear"></div>
+    <div class="face front">
+      <span class="corner tl">♪</span>
+      <span class="corner br">♪</span>
+      <svg viewBox="${CARD_VIEWBOX}" role="img" aria-label="The note to play"></svg>
+    </div>`;
+  slot.append(card);
+  setCardState('idle');
+  // The card starts on the pile. Then it moves to the left and turns over.
+  card.getBoundingClientRect();
+  card.classList.remove('deal');
+}
+
+function setCardState(state) {
+  if (card && target) renderCard(card.querySelector('svg'), target, state);
+}
+
+function restartAnimation(el, cls) {
+  el.classList.remove(cls);
+  el.getBoundingClientRect();
+  el.classList.add(cls);
+}
+
+function cardCenter() {
+  const r = $('slot').getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+// ---------- Game ----------
+
+function nextTarget() {
+  cancelHold();
+  cancelPattern();
+  target = pickTarget(level(), target);
+  locked = false;
+  showBeats(0);
+  dealCard();
+}
+
+function setFeedback(text, cls = '') {
+  const el = $('feedback');
+  el.textContent = text || ' ';
+  el.className = 'feedback ' + cls;
+}
+
+function renderPlay() {
+  $('levelTitle').textContent = `${MODE_NAMES[mode()]} · Level ${levelNo()}`;
+  $('levelDesc').textContent = desc();
+  $('progressFill').style.width = (100 * points) / GOAL + '%';
+  $('streakChip').textContent = `🔥 ${streak}`;
+  let hint = !scoresLength()
+    ? 'Read the note. Play it on your piano.'
+    : scoresPitch()
+      ? 'Play the note. Hold it for its length.'
+      : 'Play any key. Hold it for the length of the note.';
+  if (level().lengths?.some((b) => b < 1)) hint += ' Tap the notes with a beam in one beat.';
+  $('hint').textContent = hint;
+  $('beats').hidden = !scoresLength();
+  if (level().bpm) $('pulse').style.animationDuration = 60 / level().bpm + 's';
+}
+
+// Start the current level: new card, no points.
+function startLevel() {
+  clearTimeout(stateTimer);
+  points = 0;
+  levelErrors = 0;
+  setFeedback('');
+  renderPlay();
+  nextTarget();
+}
+
+function afterAnswer() {
+  const unlocked = unlockAchievements(save, today());
+  if (unlocked.length) {
+    showToast(unlocked.map((a) => `⭐ Achievement: ${a.title}`).join('\n'));
+    confetti($('confetti'), { count: 60, y: innerHeight - 80, power: 14 });
+  }
+  persist();
+  renderPlay();
+}
+
+/** @param {object} answer the fields `note`, `beats`, `holdError` for the stats */
+function succeed(text, answer) {
+  streak++;
+  recordAnswer(save, { ...answer, mode: mode(), ok: true, day: today() });
+  locked = true;
+  setCardState('correct');
+  card.classList.remove('shake');
+  restartAnimation(card, 'win');
+  $('praise').textContent = PRAISE[Math.floor(Math.random() * PRAISE.length)];
+  restartAnimation($('praise'), 'show');
+  restartAnimation($('streakChip'), 'bump');
+  confetti($('confetti'), { count: 16, ...cardCenter(), power: 7 });
+
+  let pause = scoresLength() ? 1300 : 900;
+  points++;
+  if (points >= GOAL) {
+    const perfect = levelErrors === 0;
+    const { finishedAll } = completeLevel(save, mode(), perfect);
+    points = 0;
+    levelErrors = 0;
+    if (finishedAll) {
+      showOverlay('🏆 You did it!', `You completed all ${MODE_NAMES[mode()]} levels.`);
+    } else {
+      showOverlay(
+        perfect ? '🌟 Perfect level!' : '🎉 Level up!',
+        `Level ${levelNo()}: ${desc()}`,
+      );
+    }
+    confetti($('confetti'), { count: 180, power: 16 });
+    pause = 2800;
+  }
+  setFeedback(text, 'correct');
+  stateTimer = setTimeout(() => {
+    card?.classList.add('gone');
+    stateTimer = setTimeout(() => {
+      hideOverlay();
+      setFeedback('');
+      nextTarget();
+    }, 280);
+  }, pause);
+  afterAnswer();
+}
+
+function fail(text, answer) {
+  cancelPattern();
+  streak = 0;
+  recordAnswer(save, { ...answer, mode: mode(), ok: false, day: today() });
+  points = Math.max(0, points - 1);
+  levelErrors++;
+  setCardState('wrong');
+  restartAnimation(card, 'shake');
+  setFeedback(text, 'wrong');
+  stateTimer = setTimeout(() => setCardState('idle'), 600);
+  afterAnswer();
+}
+
+function beatsBetween(start, end) {
+  return ((end - start) / 1000) * (level().bpm / 60);
+}
+
+function showBeats(beats) {
+  $('beatfill').style.width = Math.min(100, (beats / 4) * 100) + '%';
+  $('beatcount').textContent = beats.toFixed(1) + ' beats';
+}
+
+function cancelHold() {
+  if (!hold) return;
+  clearInterval(hold.timer);
+  hold = null;
+}
+
+// A key goes down. `time` is in milliseconds (performance.now()).
+function handleOn(midi, time) {
+  lightKey(midi);
+  $('heard').textContent = midiName(midi);
+  if (screen === 'song') {
+    songNote(midi);
+    return;
+  }
+  if (locked || !target || time < ignoreUntil) return;
+  cancelHold();
+  clearTimeout(stateTimer);
+
+  const note = scoresPitch() ? target.note.name : undefined;
+  if (scoresPitch() && !isMatch(midi, target.note.midi, settings.anyOctave)) {
+    fail(`You played ${midiName(midi)}. Try again.`, { note });
+    return;
+  }
+  if (!scoresLength()) {
+    succeed(`Correct: ${target.note.name}`, { note });
+    return;
+  }
+  if (target.beats < 1) {
+    patternStrike(time, note);
+    return;
+  }
+  // Measure the hold time until the key goes up.
+  setCardState('holding');
+  setFeedback('Hold…');
+  const start = time;
+  const timer = setInterval(() => {
+    const beats = beatsBetween(start, performance.now());
+    showBeats(beats);
+    if (judgeHold(beats, target.beats) === 'long') endHold(beats);
+  }, 30);
+  hold = { start, timer };
+}
+
+function cancelPattern() {
+  if (!pattern) return;
+  clearTimeout(pattern.timer);
+  pattern = null;
+}
+
+// One strike of a rhythm pattern. The app scores the time between the strikes.
+function patternStrike(time, note) {
+  const count = Math.round(1 / target.beats);
+  const answer = { note, beats: target.beats };
+  const times = pattern ? pattern.times : [];
+  cancelPattern();
+  const patternFail = (text) => {
+    ignoreUntil = performance.now() + 700; // the remaining strikes are not a new try
+    fail(text, answer);
+  };
+
+  if (times.length) {
+    const verdict = judgeInterval(beatsBetween(times[times.length - 1], time), target.beats);
+    if (verdict !== 'ok') {
+      patternFail(`Too ${verdict}. Play ${count} equal notes in one beat. Try again.`);
+      return;
+    }
+  }
+  times.push(time);
+  $('beatfill').style.width = (25 * times.length) / count + '%';
+  $('beatcount').textContent = `${times.length} of ${count} notes`;
+  if (times.length === count) {
+    succeed(`Correct: ${lengthName(target.beats, settings.names)}`, answer);
+    return;
+  }
+  setCardState('holding');
+  setFeedback(`${times.length} of ${count}`);
+  const waitMs = (target.beats * (1 + PATTERN_TOLERANCE) * 60000) / level().bpm + 120;
+  const timer = setTimeout(
+    () => patternFail(`Too slow: you played ${times.length} of ${count} notes. Try again.`),
+    waitMs,
+  );
+  pattern = { times, timer };
+}
+
+// The key goes up.
+function handleOff(time) {
+  if (hold) endHold(beatsBetween(hold.start, time));
+}
+
+function endHold(beats) {
+  cancelHold();
+  showBeats(beats);
+  const verdict = judgeHold(beats, target.beats);
+  const held = beats.toFixed(1);
+  const answer = {
+    note: scoresPitch() ? target.note.name : undefined,
+    beats: target.beats,
+    holdError: Math.abs(beats - target.beats),
+  };
+  if (verdict === 'ok') {
+    succeed(`Correct: ${lengthName(target.beats, settings.names)}, held for ${held} beats`, answer);
+  } else {
+    const unit = target.beats === 1 ? 'beat' : 'beats';
+    fail(`Too ${verdict}: ${held} of ${target.beats} ${unit}. Try again.`, answer);
+  }
+}
+
+// ---------- Songs ----------
+// The player plays the melody note by note. The app waits for each correct
+// note: it does not score the rhythm. Each correct note moves the dinosaur
+// away from the volcano. Each incorrect note lets the lava come nearer.
+
+const LAVA_STEP_BACK = 0.34; // part of the gap that one incorrect note removes
+const LAVA_STEP_AWAY = 0.17; // part of the gap that one correct note gives back
+
+let song = null;
+let songLayout = null; // { xs, width } from renderSong
+let songIndex = 0; // index of the note to play
+let songErrors = 0;
+let lavaGap = 1; // 1 = the lava is far away, 0 = the lava touches the dinosaur
+let songBusy = false; // true while a win or lose panel shows
+let songTimer = null;
+
+function starText(stars) {
+  return '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+}
+
+function renderSongs() {
+  $('songGrid').innerHTML = SONGS.map((s, i) => {
+    const row = save.songs[s.id];
+    return `<li><button class="leveltile ${row ? 'done' : 'current'}" data-song="${s.id}">
+      <span class="num">${i + 1}</span>
+      <span class="ldesc">${s.title}</span>
+      <span class="lstate">${row ? `<span class="stars">${starText(row.stars)}</span>` : `▶ ${s.notes.length} notes`}</span>
+    </button></li>`;
+  }).join('');
+}
+
+$('songGrid').addEventListener('click', (e) => {
+  const tile = e.target.closest('.leveltile');
+  if (tile) enterSong(tile.dataset.song);
+});
+
+// Go into a song. This also starts the microphone.
+async function enterSong(id) {
+  song = SONGS.find((s) => s.id === id);
+  show('song');
+  mountMicPanel('song');
+  startSong();
+  await startMic();
+}
+
+function startSong() {
+  clearTimeout(songTimer);
+  hideOverlay();
+  songIndex = 0;
+  songErrors = 0;
+  lavaGap = 1;
+  songBusy = false;
+  $('songTitle').textContent = song.title;
+  $('songFeedback').textContent = '\u00a0';
+  $('songFeedback').className = 'feedback';
+  songLayout = renderSong($('songStaff'), song);
+  $('songStaff').style.width = songLayout.width + 'px'; // 1 unit of the viewBox = 1 pixel
+  updateSong();
+}
+
+function leaveSong() {
+  stopMic();
+  clearTimeout(songTimer);
+  hideOverlay();
+  song = null;
+}
+
+function updateSong() {
+  const total = song.notes.length;
+  $('songCount').textContent = `${song.credit} · ${songIndex} of ${total} notes`;
+  for (const g of $('songStaff').querySelectorAll('.snote')) {
+    const i = Number(g.dataset.i);
+    g.classList.toggle('done', i < songIndex);
+    g.classList.toggle('current', i === songIndex);
+  }
+  // Keep the current note at approximately one third of the visible width.
+  const visible = $('songScroll').clientWidth;
+  const x = songLayout.xs[Math.min(songIndex, total - 1)];
+  const shift = Math.max(0, Math.min(songLayout.width - visible, x - visible * 0.33));
+  $('songStaff').style.translate = `${-shift}px 0`;
+  // The dinosaur moves from 14% to 86% of the scene. The lava follows.
+  const dino = 14 + (72 * songIndex) / total;
+  $('dino').style.left = dino + '%';
+  $('lava').style.width = Math.max(0, dino - 4 - 9 * lavaGap) + '%';
+}
+
+function songNote(midi) {
+  if (!song || songBusy) return;
+  const note = song.notes[songIndex];
+  const feedback = $('songFeedback');
+  if (isMatch(midi, note.midi, settings.anyOctave)) {
+    songIndex++;
+    lavaGap = Math.min(1, lavaGap + LAVA_STEP_AWAY);
+    feedback.textContent = '\u00a0';
+    restartAnimation($('dino'), 'hop');
+    if (songIndex === song.notes.length) winSong();
+  } else {
+    songErrors++;
+    lavaGap -= LAVA_STEP_BACK;
+    feedback.textContent = `You played ${midiName(midi)}. Try again.`;
+    feedback.className = 'feedback wrong';
+    const g = $('songStaff').querySelector(`.snote[data-i="${songIndex}"]`);
+    g.classList.add('wrong');
+    setTimeout(() => g.classList.remove('wrong'), 500);
+    $('dino').classList.remove('hop');
+    restartAnimation($('dino'), 'scared');
+    if (lavaGap <= 0.01) loseSong();
+  }
+  updateSong();
+}
+
+function winSong() {
+  songBusy = true;
+  const stars = songStars(song.notes.length, songErrors);
+  recordSong(save, song.id, stars, today());
+  const unlocked = unlockAchievements(save, today());
+  if (unlocked.length) showToast(unlocked.map((a) => `⭐ Achievement: ${a.title}`).join('\n'));
+  persist();
+  showOverlay(`🦖 Escaped! ${starText(stars)}`, songErrors ? `${songErrors} incorrect ${songErrors === 1 ? 'note' : 'notes'}` : 'No incorrect notes!');
+  confetti($('confetti'), { count: 200, power: 16 });
+  songTimer = setTimeout(() => show('songs'), 3600);
+}
+
+function loseSong() {
+  songBusy = true;
+  showOverlay('🌋 The lava got the dinosaur!', 'Start again from the first note.');
+  songTimer = setTimeout(startSong, 2600);
+}
+
+// ---------- Overlay and toast ----------
+
+function showOverlay(title, text) {
+  $('overlayTitle').textContent = title;
+  $('overlayText').textContent = text;
+  $('overlay').hidden = false;
+}
+
+function hideOverlay() {
+  $('overlay').hidden = true;
+}
+
+let toastTimer = null;
+function showToast(text) {
+  const el = $('toast');
+  el.textContent = text;
+  el.hidden = true;
+  el.getBoundingClientRect();
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (el.hidden = true), 3500);
+}
+
+// ---------- Stats and achievements screen ----------
+
+function pct(c, i) {
+  const a = accuracy(c, i);
+  return a == null ? '–' : a + '%';
+}
+
+function renderProgress() {
+  const s = save.stats;
+  const total = s.key.correct + s.key.incorrect + s.timing.correct + s.timing.incorrect;
+  const tile = (value, label) => `<div><b>${value}</b><small>${label}</small></div>`;
+  const weak = weakestNotes(save);
+  const lengths = [4, 3, 2, 1, 0.5, 0.25].filter((b) => s.lengths[b]);
+
+  let html = '<h3>Stats</h3><div class="statgrid">';
+  html += tile(total, 'Answers');
+  html += tile(pct(s.key.correct + s.timing.correct, s.key.incorrect + s.timing.incorrect), 'Accuracy');
+  html += tile(pct(s.key.correct, s.key.incorrect), 'Key accuracy');
+  html += tile(pct(s.timing.correct, s.timing.incorrect), 'Timing accuracy');
+  html += tile(s.bestStreak, 'Best streak');
+  html += tile(s.days.length, 'Days of practice');
+  html += tile(`${save.levels.key.unlocked} / ${LEVELS.key.length}`, 'Key level');
+  html += tile(`${save.levels.timing.unlocked} / ${LEVELS.timing.length}`, 'Timing level');
+  html += tile(`${Object.keys(save.songs).length} / ${SONGS.length}`, 'Songs complete');
+  html += '</div>';
+
+  html += '<h3>Notes to practice</h3>';
+  html += weak.length
+    ? '<ul class="plain">' +
+      weak.map((n) => `<li><b>${n.name}</b>: ${n.accuracy}% (${n.correct} of ${n.total} correct)</li>`).join('') +
+      '</ul>'
+    : '<p class="muted">No weak notes found. A note shows here after 3 answers with 1 or more errors.</p>';
+
+  html += '<h3>Note lengths</h3>';
+  html += lengths.length
+    ? '<ul class="plain">' +
+      lengths
+        .map((b) => {
+          const { c, i } = s.lengths[b];
+          return `<li><b>${lengthName(b, settings.names)}</b>: ${pct(c, i)} (${c} of ${c + i} correct)</li>`;
+        })
+        .join('') +
+      '</ul>'
+    : '<p class="muted">No answers in Timing mode.</p>';
+
+  const got = Object.keys(save.achievements).length;
+  html += `<h3>Achievements (${got} of ${ACHIEVEMENTS.length})</h3><ul class="achievements">`;
+  for (const a of ACHIEVEMENTS) {
+    html += `<li class="${save.achievements[a.id] ? 'got' : ''}"><b>${a.title}</b><small>${a.desc}</small></li>`;
+  }
+  html += '</ul>';
+  $('progressBody').innerHTML = html;
+}
+
+// ---------- Microphone ----------
+
+let audio = null; // { ctx, stream, timer }
+let micStarting = false;
+const tracker = new NoteTracker();
+
+function applySensitivity() {
+  // 1 = least sensitive (floor 0.04), 10 = most sensitive (floor 0.0018).
+  tracker.rmsFloor = 0.04 / Math.pow(2, (settings.sensitivity - 1) / 2);
+}
+
+function setMicStatus(state, text) {
+  $('micDot').className = 'micdot ' + state;
+  $('micStatus').textContent = text;
+}
+
+async function startMic() {
+  if (audio || micStarting) return;
+  micStarting = true;
+  $('micError').hidden = true;
+  setMicStatus('', 'Microphone starts…');
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    });
+    const ctx = new AudioContext();
+    await ctx.resume();
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 4096;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const buf = new Float32Array(analyser.fftSize);
+    const timer = setInterval(() => micFrame(analyser, buf, ctx.sampleRate), FRAME_MS);
+    audio = { ctx, stream, timer };
+    setMicStatus('on', 'Listening');
+  } catch (e) {
+    stream?.getTracks().forEach((t) => t.stop());
+    setMicStatus('err', 'Microphone off');
+    $('micError').textContent = `The microphone did not start: ${e.message}. You can use the keyboard below.`;
+    $('micError').hidden = false;
+    $('keyboard').removeAttribute('hidden');
+  }
+  micStarting = false;
+  // The user left the screen while the microphone started.
+  if (!MIC_SCREENS.includes(screen)) stopMic();
+}
+
+function micFrame(analyser, buf, sampleRate) {
+  analyser.getFloatTimeDomainData(buf);
+  const lv = rms(buf);
+  $('level').style.width = Math.min(100, lv * 800) + '%';
+  let midi = null;
+  // During a hold, continue to look for a pitch in quiet frames, and accept
+  // a less clear pitch. A held piano note becomes quiet quickly.
+  const holding = tracker.holding;
+  if (lv >= tracker.rmsFloor || (holding && lv > 0.0003)) {
+    const res = detectPitch(buf, sampleRate, holding ? { minClarity: 0.6 } : undefined);
+    if (res) {
+      const m = freqToMidi(res.freq);
+      if (m >= KEY_LOW - 3 && m <= KEY_HIGH + 12) midi = m;
+    }
+  }
+  const ev = tracker.push(lv, midi, performance.now());
+  if (ev?.type === 'on') handleOn(ev.midi, ev.time);
+  else if (ev?.type === 'off') {
+    console.debug(`note off (${ev.reason}), level ${lv.toFixed(4)}, floor ${tracker.rmsFloor.toFixed(4)}`);
+    handleOff(ev.time);
+  }
+}
+
+function stopMic() {
+  if (!audio) return;
+  clearInterval(audio.timer);
+  audio.stream.getTracks().forEach((t) => t.stop());
+  audio.ctx.close();
+  audio = null;
+  $('level').style.width = '0';
+  setMicStatus('', 'Microphone off');
+}
+
+// ---------- On-screen keyboard ----------
+
+const litTimers = new Map();
+let pointerKeyDown = false;
+
+function buildKeyboard() {
+  const W = 20;
+  let whites = '';
+  let blacks = '';
+  let marks = '';
+  let x = 0;
+  for (let midi = KEY_LOW; midi <= KEY_HIGH; midi++) {
+    const isBlack = [1, 3, 6, 8, 10].includes(midi % 12);
+    if (isBlack) {
+      blacks += `<rect class="black" data-midi="${midi}" x="${x - 6}" y="0" width="12" height="50" rx="1.5"/>`;
+    } else {
+      whites += `<rect class="white" data-midi="${midi}" x="${x}" y="0" width="${W}" height="80" rx="2"/>`;
+      if (midi === 60) marks += `<circle cx="${x + W / 2}" cy="68" r="3"/>`;
+      x += W;
+    }
+  }
+  const svg = $('keyboard');
+  svg.innerHTML = whites + blacks + marks;
+  svg.addEventListener('pointerdown', (e) => {
+    const midi = e.target.dataset?.midi;
+    if (!midi) return;
+    pointerKeyDown = true;
+    handleOn(Number(midi), performance.now());
+  });
+  const up = () => {
+    if (!pointerKeyDown) return;
+    pointerKeyDown = false;
+    handleOff(performance.now());
+  };
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
+}
+
+function lightKey(midi) {
+  const key = $('keyboard').querySelector(`[data-midi="${midi}"]`);
+  if (!key) return;
+  key.classList.add('lit');
+  clearTimeout(litTimers.get(midi));
+  litTimers.set(midi, setTimeout(() => key.classList.remove('lit'), 350));
+}
+
+// ---------- Settings screen ----------
+
+$('names').innerHTML = Object.entries(NAME_SYSTEMS)
+  .map(([id, sys]) => `<option value="${id}">${sys.label}</option>`)
+  .join('');
+$('names').value = settings.names;
+$('names').addEventListener('input', (e) => {
+  settings.names = e.target.value;
+  saveSettings();
+});
+$('sensitivity').value = settings.sensitivity;
+$('sensitivity').addEventListener('input', (e) => {
+  settings.sensitivity = Number(e.target.value);
+  saveSettings();
+  applySensitivity();
+});
+$('anyOctave').checked = settings.anyOctave;
+$('anyOctave').addEventListener('input', (e) => {
+  settings.anyOctave = e.target.checked;
+  saveSettings();
+});
+$('showKeyboard').checked = settings.keyboard;
+$('showKeyboard').addEventListener('input', (e) => {
+  settings.keyboard = e.target.checked;
+  saveSettings();
+});
+$('resetProgress').addEventListener('click', () => {
+  if (!confirm('Erase all levels, stats and achievements? You cannot undo this.')) return;
+  save = newSave();
+  persist();
+  streak = 0;
+  showToast('Progress erased');
+});
+
+applySensitivity();
+buildKeyboard();
+show('home');

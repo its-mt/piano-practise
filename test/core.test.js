@@ -1,0 +1,351 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { detectPitch } from '../src/pitch.js';
+import { freqToMidi, midiToFreq, makeNote, midiName, pickTarget, isMatch, judgeHold, judgeInterval } from '../src/notes.js';
+import { LEVELS, KEY_LEVELS, TIMING_LEVELS, FIRST_BASS_LEVEL, FIRST_BOTH_CLEFS_LEVEL, FIRST_ACCIDENTALS_LEVEL } from '../src/levels.js';
+import { newSave, loadSave, recordAnswer, recordSong, completeLevel, unlockAchievements, weakestNotes } from '../src/progress.js';
+import { SONGS, parseMelody, songStars } from '../src/songs.js';
+import { NoteTracker } from '../src/tracker.js';
+import { NAME_SYSTEMS, lengthName, levelDesc } from '../src/names.js';
+
+function synth(freq, sampleRate, harmonics, n = 4096) {
+  const buf = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let v = 0;
+    harmonics.forEach((amp, h) => {
+      v += amp * Math.sin((2 * Math.PI * freq * (h + 1) * i) / sampleRate + h);
+    });
+    buf[i] = 0.2 * v;
+  }
+  return buf;
+}
+
+for (const sampleRate of [44100, 48000]) {
+  for (const [label, harmonics] of [
+    ['normal harmonics', [1, 0.5, 0.3, 0.2]],
+    ['weak fundamental', [0.1, 1, 0.6, 0.4]],
+  ]) {
+    test(`detects each note C2-C6 (${label}, ${sampleRate} Hz)`, () => {
+      for (let midi = 36; midi <= 84; midi++) {
+        const res = detectPitch(synth(midiToFreq(midi), sampleRate, harmonics), sampleRate);
+        assert.ok(res, `no pitch for ${midiName(midi)}`);
+        assert.equal(freqToMidi(res.freq), midi, `wrong pitch for ${midiName(midi)}`);
+      }
+    });
+  }
+}
+
+test('gives null for silence and for noise', () => {
+  assert.equal(detectPitch(new Float32Array(4096), 48000), null);
+  let seed = 1;
+  const noise = Float32Array.from({ length: 4096 }, () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed / 2147483647) * 2 - 1;
+  });
+  assert.equal(detectPitch(noise, 48000), null);
+});
+
+test('note helpers', () => {
+  assert.equal(makeNote(28).midi, 60);
+  assert.equal(makeNote(28).name, 'C4');
+  assert.equal(makeNote(33, -1).midi, 68);
+  assert.equal(makeNote(33, -1).name, 'A♭4');
+  assert.equal(midiName(61), 'C♯4');
+  assert.equal(isMatch(48, 60, false), false);
+  assert.equal(isMatch(48, 60, true), true);
+});
+
+test('pickTarget stays in the range of each level', () => {
+  for (const level of [...KEY_LEVELS, ...TIMING_LEVELS]) {
+    const pool = Object.values(level.ranges).reduce((n, [lo, hi]) => n + hi - lo + 1, 0);
+    let prev = null;
+    let alters = 0;
+    for (let i = 0; i < 500; i++) {
+      const t = pickTarget(level, prev);
+      const [low, high] = level.ranges[t.clef];
+      assert.ok(t.note.di >= low && t.note.di <= high);
+      assert.ok((level.lengths ?? [4]).includes(t.beats));
+      if (prev && pool >= 4) assert.notEqual(t.note.midi, prev.note.midi);
+      if (t.note.alter) alters++;
+      prev = t;
+    }
+    assert.equal(alters > 0, !!level.accidentals);
+  }
+});
+
+test('level 1 of Key mode has only C4 and D4, with repeats', () => {
+  const seen = new Set();
+  let repeats = 0;
+  let prev = null;
+  for (let i = 0; i < 200; i++) {
+    const t = pickTarget(KEY_LEVELS[0], prev);
+    assert.equal(t.clef, 'treble');
+    seen.add(t.note.name);
+    if (prev && prev.note.midi === t.note.midi) repeats++;
+    prev = t;
+  }
+  assert.deepEqual([...seen].sort(), ['C4', 'D4']);
+  assert.ok(repeats > 0);
+});
+
+test('level constants agree with the level list', () => {
+  assert.ok(KEY_LEVELS[FIRST_BASS_LEVEL - 1].ranges.bass && !KEY_LEVELS[FIRST_BASS_LEVEL - 2].ranges.bass);
+  const both = (l) => !!(l.ranges.bass && l.ranges.treble);
+  assert.ok(both(KEY_LEVELS[FIRST_BOTH_CLEFS_LEVEL - 1]) && !both(KEY_LEVELS[FIRST_BOTH_CLEFS_LEVEL - 2]));
+  assert.ok(KEY_LEVELS[FIRST_ACCIDENTALS_LEVEL - 1].accidentals && !KEY_LEVELS[FIRST_ACCIDENTALS_LEVEL - 2].accidentals);
+});
+
+test('recordAnswer keeps stats', () => {
+  const save = newSave();
+  recordAnswer(save, { mode: 'key', ok: true, note: 'C4', day: '2026-12-12' });
+  recordAnswer(save, { mode: 'key', ok: true, note: 'D4', day: '2026-12-12' });
+  recordAnswer(save, { mode: 'key', ok: false, note: 'D4', day: '2026-12-13' });
+  recordAnswer(save, { mode: 'timing', ok: true, beats: 2, holdError: 0.03, day: '2026-12-13' });
+  recordAnswer(save, { mode: 'timing', ok: false, beats: 2, holdError: 0.9, day: '2026-12-13' });
+  const s = save.stats;
+  assert.deepEqual(s.key, { correct: 2, incorrect: 1 });
+  assert.deepEqual(s.timing, { correct: 1, incorrect: 1 });
+  assert.equal(s.bestStreak, 2);
+  assert.equal(s.streak, 0);
+  assert.deepEqual(s.notes, { C4: { c: 1, i: 0 }, D4: { c: 1, i: 1 } });
+  assert.deepEqual(s.lengths, { 2: { c: 1, i: 1 } });
+  assert.deepEqual(s.days, ['2026-12-12', '2026-12-13']);
+  assert.equal(s.exactHolds, 1);
+});
+
+test('completeLevel unlocks levels and finishes a mode', () => {
+  const save = newSave();
+  for (let i = 1; i < LEVELS.key.length; i++) {
+    assert.equal(completeLevel(save, 'key', i === 1).finishedAll, false);
+    assert.equal(save.levels.key.current, i + 1);
+    assert.equal(save.levels.key.unlocked, i + 1);
+  }
+  assert.equal(save.done.key, false);
+  assert.equal(completeLevel(save, 'key', false).finishedAll, true);
+  assert.equal(save.done.key, true);
+  assert.equal(save.levels.key.current, LEVELS.key.length);
+  assert.equal(save.stats.perfectLevels, 1);
+  // A replay of an old level does not lower the unlocked level.
+  save.levels.key.current = 2;
+  completeLevel(save, 'key', false);
+  assert.equal(save.levels.key.current, 3);
+  assert.equal(save.levels.key.unlocked, LEVELS.key.length);
+});
+
+test('achievements unlock one time', () => {
+  const save = newSave();
+  assert.deepEqual(unlockAchievements(save, 'd'), []);
+  recordAnswer(save, { mode: 'timing', ok: true, beats: 1, holdError: 0.01, day: 'd' });
+  assert.deepEqual(unlockAchievements(save, 'd').map((a) => a.id), ['first-note', 'in-time', 'metronome']);
+  assert.deepEqual(unlockAchievements(save, 'd'), []);
+  for (let i = 0; i < 9; i++) recordAnswer(save, { mode: 'key', ok: true, note: 'C4', day: 'd' });
+  completeLevel(save, 'key', true);
+  assert.deepEqual(unlockAchievements(save, 'd').map((a) => a.id), ['level-up', 'perfect-level', 'streak-10']);
+});
+
+test('loadSave accepts damaged data and survives a round trip', () => {
+  assert.deepEqual(loadSave(null), newSave());
+  assert.deepEqual(loadSave('{bad'), newSave());
+  const save = newSave();
+  recordAnswer(save, { mode: 'key', ok: true, note: 'C4', day: 'd' });
+  completeLevel(save, 'key', true);
+  unlockAchievements(save, 'd');
+  assert.deepEqual(loadSave(JSON.stringify(save)), save);
+  const bad = loadSave(JSON.stringify({ version: 1, levels: { key: { unlocked: 99, current: 99 } } }));
+  assert.equal(bad.levels.key.unlocked, LEVELS.key.length);
+});
+
+test('weakestNotes lists notes with errors, lowest accuracy first', () => {
+  const save = newSave();
+  save.stats.notes = { C4: { c: 9, i: 1 }, D4: { c: 2, i: 2 }, E4: { c: 5, i: 0 }, F4: { c: 0, i: 2 } };
+  assert.deepEqual(weakestNotes(save).map((n) => n.name), ['D4', 'C4']);
+});
+
+test('tracker gives one event for each strike', () => {
+  const tr = new NoteTracker();
+  const events = [];
+  const feed = (level, midi, times) => {
+    for (let i = 0; i < times; i++) {
+      const e = tr.push(level, midi);
+      if (e?.type === 'on') events.push(e.midi);
+    }
+  };
+  feed(0.001, null, 5); // silence
+  feed(0.2, 60, 6); // strike C4
+  // Decay: the level falls and the detected pitch jumps an octave. No event.
+  for (let l = 0.19; l > 0.03; l *= 0.93) feed(l, l < 0.08 ? 72 : 60, 1);
+  assert.deepEqual(events, [60]);
+  feed(0.25, 60, 1); // strike D4 while C4 rings; first frame is mixed
+  feed(0.25, 62, 5);
+  assert.deepEqual(events, [60, 62]);
+  feed(0.001, null, 5);
+  feed(0.2, 62, 6); // same note again after silence
+  assert.deepEqual(events, [60, 62, 62]);
+});
+
+test('tracker ignores noise without a stable pitch', () => {
+  const tr = new NoteTracker();
+  const events = [];
+  for (let i = 0; i < 50; i++) {
+    const e = tr.push(i % 7 === 0 ? 0.3 : 0.001, i % 2 ? 50 + i : null);
+    if (e?.type === 'on') events.push(e.midi);
+  }
+  assert.deepEqual(events, []);
+});
+
+// Feed frames at 40 ms intervals. `shape` gives [level, midi, frames] segments.
+function run(shape) {
+  const tr = new NoteTracker();
+  const events = [];
+  let t = 0;
+  for (const [level, midi, frames] of shape) {
+    for (let i = 0; i < frames; i++, t += 40) {
+      const lv = typeof level === 'function' ? level(i) : level;
+      const e = tr.push(lv, midi, t);
+      if (e) events.push(e);
+    }
+  }
+  return events;
+}
+
+test('tracker measures the hold time: release to silence', () => {
+  const ev = run([[0.001, null, 5], [(i) => 0.2 * 0.98 ** i, 60, 50], [0.001, null, 5]]);
+  assert.deepEqual(ev.map((e) => e.type), ['on', 'off']);
+  const held = ev[1].time - ev[0].time;
+  assert.ok(Math.abs(held - 2000) <= 120, `held ${held} ms`);
+});
+
+test('tracker measures the hold time: release in a room with noise', () => {
+  // After the release the level stays above half of the floor.
+  const ev = run([[0.001, null, 5], [(i) => 0.2 * 0.98 ** i, 60, 25], [0.008, null, 10]]);
+  assert.deepEqual(ev.map((e) => e.type), ['on', 'off']);
+  const held = ev[1].time - ev[0].time;
+  assert.ok(Math.abs(held - 1000) <= 120, `held ${held} ms`);
+});
+
+test('tracker ends the hold when a new note starts', () => {
+  const ev = run([[0.001, null, 5], [0.2, 60, 20], [0.4, 64, 10]]);
+  assert.deepEqual(ev.map((e) => e.type), ['on', 'off', 'on']);
+  assert.equal(ev[2].midi, 64);
+});
+
+test('tracker does not end the hold during a slow decay', () => {
+  const ev = run([[0.001, null, 5], [(i) => 0.3 * 0.97 ** i, 60, 100]]);
+  assert.deepEqual(ev.map((e) => e.type), ['on']);
+});
+
+test('judgeHold', () => {
+  assert.equal(judgeHold(1.0, 1), 'ok');
+  assert.equal(judgeHold(0.7, 1), 'short');
+  assert.equal(judgeHold(1.3, 1), 'long');
+  assert.equal(judgeHold(3.3, 4), 'ok');
+  assert.equal(judgeHold(3.1, 4), 'short');
+  assert.equal(judgeHold(4.9, 4), 'long');
+});
+
+test('each name system names each length of each level', () => {
+  for (const system of Object.keys(NAME_SYSTEMS)) {
+    for (const level of [...KEY_LEVELS, ...TIMING_LEVELS]) {
+      for (const beats of level.lengths ?? [4]) assert.ok(lengthName(beats, system));
+      assert.ok(levelDesc(level, system).length > 5);
+    }
+  }
+  assert.equal(levelDesc(TIMING_LEVELS[0], 'suzuki'), 'Four and Too, 60 beats per minute');
+  assert.equal(levelDesc(TIMING_LEVELS[1], 'uk'), 'Minim and crotchet, 60 beats per minute');
+  assert.equal(levelDesc(TIMING_LEVELS[2], 'us'), 'Whole note, half note and quarter note, 60 beats per minute');
+  assert.equal(levelDesc(TIMING_LEVELS[3], 'suzuki'), 'Blue and Jello, 60 beats per minute');
+  assert.equal(levelDesc(TIMING_LEVELS[6], 'uk'), 'Crotchet, two quavers and four semiquavers, 60 beats per minute');
+  assert.equal(levelDesc(KEY_LEVELS[0], 'uk'), 'C and D, treble clef');
+});
+
+test('tracker follows sixteenth notes at 60 beats per minute', () => {
+  // A strike each 240 ms (6 frames): 4 loud frames, then 2 frames of dip.
+  const strike = [[0.2, 60, 4], [0.05, 60, 2]];
+  const ev = run([[0.001, null, 5], ...strike, ...strike, ...strike, ...strike, [0.001, null, 5]]);
+  const ons = ev.filter((e) => e.type === 'on');
+  assert.equal(ons.length, 4);
+  for (let i = 1; i < 4; i++) assert.equal(ons[i].time - ons[i - 1].time, 240);
+});
+
+test('judgeInterval', () => {
+  assert.equal(judgeInterval(0.5, 0.5), 'ok');
+  assert.equal(judgeInterval(0.3, 0.5), 'fast');
+  assert.equal(judgeInterval(0.7, 0.5), 'slow');
+  assert.equal(judgeInterval(0.24, 0.25), 'ok');
+  assert.equal(judgeInterval(0.15, 0.25), 'fast');
+});
+
+test('pattern achievements', () => {
+  const save = newSave();
+  recordAnswer(save, { mode: 'timing', ok: true, beats: 0.5, day: 'd' });
+  const ids = unlockAchievements(save, 'd').map((a) => a.id);
+  assert.ok(ids.includes('jello') && !ids.includes('huckleberry'));
+});
+
+test('tracker continues the hold when the note becomes quiet but has a pitch', () => {
+  // The level falls below the floor (0.01) after approximately 0.6 seconds.
+  const ev = run([[0.001, null, 5], [(i) => 0.05 * 0.9 ** i, 60, 110], [0.0002, null, 8]]);
+  assert.deepEqual(ev.map((e) => e.type), ['on', 'off']);
+  assert.equal(ev[1].reason, 'quiet');
+  const held = ev[1].time - ev[0].time;
+  assert.ok(Math.abs(held - 4400) <= 120, `held ${held} ms`);
+});
+
+test('tracker ignores a level that moves around the floor', () => {
+  const ev = run([[0.001, null, 5], [0.2, 60, 10], [(i) => (i % 2 ? 0.013 : 0.008), 60, 60]]);
+  assert.deepEqual(ev.map((e) => e.type), ['on', 'off']);
+  assert.equal(ev[1].reason, 'drop');
+  const quiet = run([[(i) => (i % 2 ? 0.013 : 0.004), 60, 60]]);
+  assert.deepEqual(quiet, []);
+});
+
+test('tracker ignores short frames without a pitch during a hold', () => {
+  const ev = run([[0.001, null, 5], [0.2, 60, 20], [0.15, null, 3], [0.12, 60, 20]]);
+  assert.deepEqual(ev.map((e) => e.type), ['on']);
+});
+
+test('each song has full bars and notes in a playable range', () => {
+  assert.ok(SONGS.length >= 5);
+  for (const song of SONGS) {
+    let beats = 0;
+    for (const item of [...song.items, { bar: true }]) {
+      if (item.bar) {
+        assert.equal(beats, song.beatsPerBar, `${song.id}: a bar has ${beats} beats`);
+        beats = 0;
+      } else {
+        beats += item.beats;
+        assert.ok([4, 3, 2, 1].includes(item.beats), `${song.id}: length ${item.beats}`);
+        assert.ok(item.midi >= 55 && item.midi <= 81, `${song.id}: ${item.name}`);
+      }
+    }
+    assert.equal(song.notes.length, song.items.filter((i) => !i.bar).length);
+  }
+});
+
+test('parseMelody reads octaves, accidentals and lengths', () => {
+  const [a, bar, b, c] = parseMelody('C | F#5/2 Bb3/3');
+  assert.deepEqual([a.name, a.midi, a.beats], ['C4', 60, 1]);
+  assert.ok(bar.bar);
+  assert.deepEqual([b.name, b.midi, b.beats], ['F♯5', 78, 2]);
+  assert.deepEqual([c.name, c.midi, c.beats], ['B♭3', 58, 3]);
+  assert.throws(() => parseMelody('H'));
+});
+
+test('Twinkle starts with the correct notes', () => {
+  const twinkle = SONGS.find((s) => s.id === 'twinkle');
+  assert.deepEqual(twinkle.notes.slice(0, 7).map((n) => n.name), ['C4', 'C4', 'G4', 'G4', 'A4', 'A4', 'G4']);
+});
+
+test('song stars, song record and song achievements', () => {
+  assert.equal(songStars(40, 0), 3);
+  assert.equal(songStars(40, 4), 2);
+  assert.equal(songStars(40, 5), 1);
+  const save = newSave();
+  recordSong(save, 'mary', 2, 'd');
+  recordSong(save, 'mary', 1, 'd');
+  assert.deepEqual(save.songs.mary, { stars: 2, plays: 2 });
+  assert.deepEqual(unlockAchievements(save, 'd').map((a) => a.id), ['first-song']);
+  for (const song of SONGS) recordSong(save, song.id, 3, 'd');
+  assert.deepEqual(unlockAchievements(save, 'd').map((a) => a.id), ['three-stars', 'songbook']);
+  assert.deepEqual(loadSave(JSON.stringify(save)).songs, save.songs);
+});
