@@ -7,7 +7,8 @@
   <meta name="description" content="Pianosaur listens while you play a real piano. Flip a card, play the note, and help a dinosaur escape a volcano. Free, in your browser, no sign-up.">
   <meta name="theme-color" content="#f4f9f1">
   <link rel="canonical" href="https://pianosaur.app/">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🦖%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Pianosaur – free sight-reading flashcards for piano">
   <meta property="og:description" content="Flip a card, play the note on your piano, and help a dinosaur escape a volcano. Free, in your browser.">
@@ -16,7 +17,7 @@
 </head>
 <body>
   <header class="nav">
-    <a class="brand" href="./">🦖 Pianosaur</a>
+    <a class="brand" href="./"><img src="assets/logo.webp" alt="Pianosaur" width="153" height="40"></a>
     <nav aria-label="Main">
       <a href="#how">How it works</a>
       <a href="#features">What you can do</a>
@@ -27,6 +28,7 @@
 
   <main>
     <section class="hero">
+      <img class="herobanner" src="assets/hero.webp" alt="A happy green dinosaur plays a small grand piano. Music notes float above it." width="2000" height="667">
       <div class="herotext">
         <p class="eyebrow">Free sight-reading practice for piano</p>
         <h1>Learn to read music, <span>one flashcard at a time.</span></h1>
@@ -38,17 +40,6 @@
         <p class="fine">Free. No sign-up. Runs in your browser.</p>
       </div>
 
-      <div class="heroart" aria-hidden="true">
-        <div class="pile">
-          <div class="cardback"></div>
-          <div class="cardback"></div>
-          <div class="cardback"></div>
-        </div>
-        <div class="demo">
-          <div class="front"><svg id="demoCard" viewBox="0 0 150 210"></svg></div>
-        </div>
-        <span class="bubble">Good job!</span>
-      </div>
     </section>
 
     <section id="how" class="section">
@@ -70,6 +61,19 @@
           <p>Play the key. A correct note gives you confetti and a point. Finish a level to unlock the next one.</p>
         </li>
       </ol>
+      <div class="demoblock">
+      <div class="heroart" aria-hidden="true">
+        <div class="pile">
+          <div class="cardback"></div>
+          <div class="cardback"></div>
+          <div class="cardback"></div>
+        </div>
+        <div class="demo">
+          <div class="front"><svg id="demoCard" viewBox="0 0 150 210"></svg></div>
+        </div>
+        <span class="bubble">Good job!</span>
+      </div>
+      </div>
     </section>
 
     <section id="features" class="section alt">
@@ -94,7 +98,6 @@
           <p class="meta">7 traditional tunes</p>
         </article>
       </div>
-      <p class="also">Also: stars, streaks, achievements, and a stats page that shows the notes that you miss most.</p>
     </section>
 
     <section id="good-to-know" class="section">
@@ -140,6 +143,7 @@
     </section>
 
     <section class="section endcta">
+      <img class="dinos" src="assets/dinos.webp" alt="Three cartoon dinosaurs. A green one plays a keyboard while an orange one and a yellow one listen and dance." width="2000" height="667" loading="lazy">
       <h2>Ready to play?</h2>
       <a class="button" href="play/">Play free</a>
     </section>
