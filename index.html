@@ -86,6 +86,7 @@
           <span id="micStatus">Microphone off</span>
           <div class="meter" title="Microphone level"><div id="level"></div></div>
           <span id="heard" class="heard">–</span>
+          <button id="saveClip" class="pill" hidden>Save last 30 seconds</button>
         </div>
         <p id="micError" class="error" hidden></p>
         <svg id="keyboard" viewBox="0 0 580 80" role="group" aria-label="On-screen keyboard, C2 to C6" hidden></svg>
@@ -164,6 +165,10 @@
         <label class="row">
           <span><b>On-screen keyboard</b><small>Show a keyboard below the cards.</small></span>
           <input type="checkbox" id="showKeyboard">
+        </label>
+        <label class="row">
+          <span><b>Debug recording</b><small>Show a button that saves the last 30 seconds of microphone sound as a file.</small></span>
+          <input type="checkbox" id="debugRecording">
         </label>
       </div>
       <div class="panel">

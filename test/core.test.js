@@ -7,6 +7,8 @@ import { newSave, loadSave, recordAnswer, recordSong, completeLevel, unlockAchie
 import { SONGS, parseMelody, songStars } from '../src/songs.js';
 import { NoteTracker } from '../src/tracker.js';
 import { NAME_SYSTEMS, lengthName, levelDesc } from '../src/names.js';
+import { encodeWav, decodeWav } from '../src/wav.js';
+import { analyzeFrame, WINDOW, FRAME_MS } from '../src/listen.js';
 
 function synth(freq, sampleRate, harmonics, n = 4096) {
   const buf = new Float32Array(n);
@@ -166,8 +168,7 @@ test('tracker gives one event for each strike', () => {
   const events = [];
   const feed = (level, midi, times) => {
     for (let i = 0; i < times; i++) {
-      const e = tr.push(level, midi);
-      if (e?.type === 'on') events.push(e.midi);
+      for (const e of tr.push(level, midi)) if (e.type === 'on') events.push(e.midi);
     }
   };
   feed(0.001, null, 5); // silence
@@ -187,8 +188,9 @@ test('tracker ignores noise without a stable pitch', () => {
   const tr = new NoteTracker();
   const events = [];
   for (let i = 0; i < 50; i++) {
-    const e = tr.push(i % 7 === 0 ? 0.3 : 0.001, i % 2 ? 50 + i : null);
-    if (e?.type === 'on') events.push(e.midi);
+    for (const e of tr.push(i % 7 === 0 ? 0.3 : 0.001, i % 2 ? 50 + i : null)) {
+      if (e.type === 'on') events.push(e.midi);
+    }
   }
   assert.deepEqual(events, []);
 });
@@ -201,8 +203,7 @@ function run(shape) {
   for (const [level, midi, frames] of shape) {
     for (let i = 0; i < frames; i++, t += 40) {
       const lv = typeof level === 'function' ? level(i) : level;
-      const e = tr.push(lv, midi, t);
-      if (e) events.push(e);
+      events.push(...tr.push(lv, midi, t));
     }
   }
   return events;
@@ -348,4 +349,56 @@ test('song stars, song record and song achievements', () => {
   for (const song of SONGS) recordSong(save, song.id, 3, 'd');
   assert.deepEqual(unlockAchievements(save, 'd').map((a) => a.id), ['three-stars', 'songbook']);
   assert.deepEqual(loadSave(JSON.stringify(save)).songs, save.songs);
+});
+
+test('tracker ignores a held note whose level moves up and down', () => {
+  // The player holds the key down. The level rises by a ratio of 1.8, less than a new strike.
+  const wave = [[0.1, 60, 6], [0.18, 60, 6]];
+  const ev = run([[0.001, null, 5], [0.2, 60, 10], ...wave, ...wave, ...wave, ...wave]);
+  assert.deepEqual(ev.map((e) => e.type), ['on']);
+});
+
+test('tracker accepts a new strike of the note that rings', () => {
+  const ev = run([[0.001, null, 5], [0.2, 60, 10], [0.08, 60, 10], [0.3, 60, 10]]);
+  assert.deepEqual(ev.map((e) => e.type), ['on', 'off', 'on']);
+  assert.equal(ev[1].reason, 'onset');
+});
+
+test('tracker accepts a different note with a small rise while a note rings', () => {
+  const ev = run([[0.001, null, 5], [0.2, 60, 10], [0.1, 60, 6], [0.18, 62, 6]]);
+  assert.deepEqual(ev.map((e) => e.type), ['on', 'off', 'on']);
+  assert.equal(ev[2].midi, 62);
+});
+
+test('WAV round trip', () => {
+  const samples = Float32Array.from({ length: 1000 }, (_, i) => Math.sin(i / 10) * 0.5);
+  const out = decodeWav(encodeWav(samples, 44100));
+  assert.equal(out.sampleRate, 44100);
+  assert.equal(out.samples.length, 1000);
+  for (let i = 0; i < 1000; i++) assert.ok(Math.abs(out.samples[i] - samples[i]) < 1e-4);
+  assert.throws(() => decodeWav(new ArrayBuffer(64)));
+});
+
+test('analyzeFrame finds the notes of a synthetic recording', () => {
+  // 0.5 s silence, C4 for 1 s, 0.3 s silence, E4 for 1 s, 0.5 s silence.
+  const sr = 48000;
+  const parts = [[0, 0.5], [60, 1], [0, 0.3], [64, 1], [0, 0.5]];
+  const samples = new Float32Array(sr * 3.3);
+  let pos = 0;
+  for (const [midi, secs] of parts) {
+    const n = Math.round(sr * secs);
+    if (midi) {
+      const tone = synth(midiToFreq(midi), sr, [1, 0.5, 0.3], n);
+      for (let i = 0; i < n; i++) samples[pos + i] = tone[i] * Math.exp(-i / sr);
+    }
+    pos += n;
+  }
+  const tr = new NoteTracker();
+  const events = [];
+  const hop = (sr * FRAME_MS) / 1000;
+  for (let end = WINDOW; end <= samples.length; end += hop) {
+    events.push(...analyzeFrame(samples.subarray(end - WINDOW, end), sr, tr, (end / sr) * 1000).events);
+  }
+  assert.deepEqual(events.filter((e) => e.type === 'on').map((e) => e.midi), [60, 64]);
+  assert.equal(events.filter((e) => e.type === 'off').length, 2);
 });

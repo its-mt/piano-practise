@@ -1,6 +1,6 @@
-import { detectPitch, rms } from './pitch.js';
+import { analyzeFrame, floorForSensitivity, WINDOW, FRAME_MS } from './listen.js';
+import { encodeWav } from './wav.js';
 import {
-  freqToMidi,
   midiName,
   pickTarget,
   isMatch,
@@ -31,7 +31,6 @@ import {
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'piano-sight-reader.settings';
 const SAVE_KEY = 'piano-sight-reader.save';
-const FRAME_MS = 40;
 const KEY_LOW = 36; // C2
 const KEY_HIGH = 84; // C6
 const SCREENS = ['home', 'levels', 'play', 'songs', 'song', 'settings', 'progress'];
@@ -46,6 +45,7 @@ const settings = {
   names: NAME_SYSTEMS[stored.names] ? stored.names : DEFAULT_SYSTEM,
   keyboard: stored.keyboard ?? false,
   metronome: ['tick', 'tock', 'off'].includes(stored.metronome) ? stored.metronome : 'tick',
+  debugRecording: stored.debugRecording ?? false,
 };
 let save = loadSave(localStorage.getItem(SAVE_KEY));
 
@@ -696,9 +696,46 @@ let micStarting = false;
 const tracker = new NoteTracker();
 
 function applySensitivity() {
-  // 1 = least sensitive (floor 0.04), 10 = most sensitive (floor 0.0018).
-  tracker.rmsFloor = 0.04 / Math.pow(2, (settings.sensitivity - 1) / 2);
+  tracker.rmsFloor = floorForSensitivity(settings.sensitivity);
 }
+
+// Debug recording: the last 30 seconds of the sound that the analysis gets.
+const CLIP_SECONDS = 30;
+let clip = null; // { ring: Float32Array, pos, filled, sampleRate }
+
+function startClip(ctx, source) {
+  const ring = new Float32Array(ctx.sampleRate * CLIP_SECONDS);
+  clip = { ring, pos: 0, filled: false, sampleRate: ctx.sampleRate };
+  // A ScriptProcessorNode is deprecated, but it needs no second file and it
+  // is sufficient for a debug tool. Its output is silence.
+  const proc = ctx.createScriptProcessor(4096, 1, 1);
+  proc.onaudioprocess = (e) => {
+    const input = e.inputBuffer.getChannelData(0);
+    for (let i = 0; i < input.length; i++) {
+      ring[clip.pos] = input[i];
+      clip.pos = (clip.pos + 1) % ring.length;
+      if (clip.pos === 0) clip.filled = true;
+    }
+  };
+  source.connect(proc).connect(ctx.destination);
+}
+
+$('saveClip').addEventListener('click', () => {
+  if (!clip) return;
+  const { ring, pos, filled, sampleRate } = clip;
+  let samples = ring.slice(0, pos);
+  if (filled) {
+    // The ring is full: the oldest sample is at `pos`.
+    samples = new Float32Array(ring.length);
+    samples.set(ring.subarray(pos));
+    samples.set(ring.subarray(0, pos), ring.length - pos);
+  }
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([encodeWav(samples, sampleRate)], { type: 'audio/wav' }));
+  link.download = `piano-${new Date().toISOString().replace(/[:.]/g, '-')}.wav`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
 
 function setMicStatus(state, text) {
   $('micDot').className = 'micdot ' + state;
@@ -718,7 +755,7 @@ async function startMic() {
     const ctx = new AudioContext();
     await ctx.resume();
     const analyser = ctx.createAnalyser();
-    analyser.fftSize = 4096;
+    analyser.fftSize = WINDOW;
     // Two low-pass filters remove the metronome tick (4800 Hz) from the analysis.
     // The highest piano note in the app is C6 (1047 Hz), so the notes pass.
     const lowpass = [0, 1].map(() => {
@@ -728,6 +765,10 @@ async function startMic() {
       return f;
     });
     ctx.createMediaStreamSource(stream).connect(lowpass[0]).connect(lowpass[1]).connect(analyser);
+    if (settings.debugRecording) {
+      startClip(ctx, lowpass[1]);
+      $('saveClip').hidden = false;
+    }
     const buf = new Float32Array(analyser.fftSize);
     const timer = setInterval(() => micFrame(analyser, buf, ctx.sampleRate), FRAME_MS);
     audio = { ctx, stream, timer };
@@ -746,24 +787,14 @@ async function startMic() {
 
 function micFrame(analyser, buf, sampleRate) {
   analyser.getFloatTimeDomainData(buf);
-  const lv = rms(buf);
+  const { level: lv, events } = analyzeFrame(buf, sampleRate, tracker, performance.now());
   $('level').style.width = Math.min(100, lv * 800) + '%';
-  let midi = null;
-  // During a hold, continue to look for a pitch in quiet frames, and accept
-  // a less clear pitch. A held piano note becomes quiet quickly.
-  const holding = tracker.holding;
-  if (lv >= tracker.rmsFloor || (holding && lv > 0.0003)) {
-    const res = detectPitch(buf, sampleRate, holding ? { minClarity: 0.6 } : undefined);
-    if (res) {
-      const m = freqToMidi(res.freq);
-      if (m >= KEY_LOW - 3 && m <= KEY_HIGH + 12) midi = m;
+  for (const ev of events) {
+    if (ev.type === 'on') handleOn(ev.midi, ev.time);
+    else {
+      console.debug(`note off (${ev.reason}), level ${lv.toFixed(4)}, floor ${tracker.rmsFloor.toFixed(4)}`);
+      handleOff(ev.time);
     }
-  }
-  const ev = tracker.push(lv, midi, performance.now());
-  if (ev?.type === 'on') handleOn(ev.midi, ev.time);
-  else if (ev?.type === 'off') {
-    console.debug(`note off (${ev.reason}), level ${lv.toFixed(4)}, floor ${tracker.rmsFloor.toFixed(4)}`);
-    handleOff(ev.time);
   }
 }
 
@@ -773,6 +804,8 @@ function stopMic() {
   audio.stream.getTracks().forEach((t) => t.stop());
   audio.ctx.close();
   audio = null;
+  clip = null;
+  $('saveClip').hidden = true;
   $('level').style.width = '0';
   setMicStatus('', 'Microphone off');
 }
@@ -847,6 +880,11 @@ $('sensitivity').addEventListener('input', (e) => {
 $('anyOctave').checked = settings.anyOctave;
 $('anyOctave').addEventListener('input', (e) => {
   settings.anyOctave = e.target.checked;
+  saveSettings();
+});
+$('debugRecording').checked = settings.debugRecording;
+$('debugRecording').addEventListener('input', (e) => {
+  settings.debugRecording = e.target.checked;
   saveSettings();
 });
 $('showKeyboard').checked = settings.keyboard;
