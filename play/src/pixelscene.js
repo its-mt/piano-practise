@@ -1,4 +1,4 @@
-// The pixel scene: a prototype of the game scene in an 8-bit style.
+// The pixel scene: the game scene in an 8-bit style.
 //
 // It has the same API as `createScene` in scene.js. It draws on a small canvas
 // and the browser makes each pixel larger (`image-rendering: pixelated`).
@@ -15,8 +15,8 @@
 
 import { STORIES } from './scene.js';
 
-/** The stories that this prototype can draw. */
-export const PIXEL_THEMES = ['volcano', 'predator', 'swim', 'flood', 'meteors'];
+/** The stories that the pixel scene can draw: all the stories of scene.js. */
+export const PIXEL_THEMES = Object.keys(STORIES);
 
 const BAND = 120; // CSS pixels: the height of the bottom band, as in scene.js
 const MAX_DANGER = 0.85;
@@ -28,7 +28,7 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 
 // ---------- The palette ----------
 // One character is one colour. '.' is transparent.
-const DAY = {
+export const DAY = {
   k: '#1b1b2f', w: '#fcfcfc', e: '#a8b0b8', E: '#5a6070',
   G: '#4cb848', g: '#1f7a3a', l: '#b8e86c', y: '#fce060',
   o: '#f8a020', r: '#e84818', R: '#a02020', m: '#f09090',
@@ -37,7 +37,7 @@ const DAY = {
   p: '#c070d0', P: '#703090', h: '#8cd07c', H: '#48a058',
 };
 // The night: the same keys with dark values. The hot colours stay bright.
-const NIGHT = {
+export const NIGHT = {
   k: '#0c0c1c', w: '#d8dcf0', e: '#7880a0', E: '#3c4260',
   G: '#2c8c58', g: '#145040', l: '#78b878', y: '#fce060',
   o: '#f08828', r: '#d03c20', R: '#701c28', m: '#c07080',
@@ -48,7 +48,7 @@ const NIGHT = {
 
 // ---------- The sprites ----------
 // Each sprite looks to the right. Short rows are permitted.
-const ART = {
+export const ART = {
   runner: [
     '..............kkkkkkkk',
     '.............kGGGGGGGGk',
@@ -204,6 +204,137 @@ const ART = {
     'kwRwRwk',
     '.kkkkk',
   ],
+  egg: [
+    '.kkk',
+    'kwwwk',
+    'kwwwk',
+    'kwswk',
+    'kwwwk',
+    '.kkk',
+  ],
+  babyS: [
+    '.....kkkkk',
+    '....kyyyyyk',
+    '....kywkyyk',
+    '....kyyyyyk',
+    'k...kyykkk',
+    'kk.kkyyk',
+    'kykkyyysk',
+    '.kyyyyssk',
+    '..kyyyyk',
+  ],
+  babyM: [
+    '........kkkkkk',
+    '.......kyyyyyyk',
+    '.......kyywkyyk',
+    '.......kyykkyyk',
+    '.......kyyyyyyk',
+    '.......kyyykkkk',
+    'k......kyyyk',
+    'kk....kkyyyk',
+    'kyk..kyyyyysk',
+    'kyykkyyyyyssk',
+    '.kyyyyyyyyssk',
+    '..kyyyyyyyssk',
+    '...kkyyyyykk',
+  ],
+  bleg0: [
+    '..kok.kyk',
+    '..kk..kkk',
+  ],
+  bleg1: [
+    '...kykok',
+    '...kkkkk',
+  ],
+  mammoth: [
+    '..........kkkkkkkk',
+    '........kknnnnnnnnkkkkk',
+    '......kknnnnnnnnnnnnnnnkk',
+    '....kknnnnnnnnnnnnnnnnnnnk',
+    '...knnnnnnnnnnnnnnnnNNnnnnk',
+    '..knnnnnnnnnnnnnnnnNNNnwknk',
+    '.knnnnnnnnnnnnnnnnnNNNnkknk',
+    'kNknnnnnnnnnnnnnnnnnNNnnnnk',
+    'kNknnnnnnnnnnnnnnnnnnnnnnnnk',
+    'kNknnnnnnnnnnnnnnnnnkwwknnnk',
+    '.kknNnNnNnNnNnNnNnnnk.kwwknk',
+    '..kNNNNNNNNNNNNNNNnk...kwknk',
+    '..kNNNNNNNNNNNNNNNNk...kkknk',
+    '..kkNNNNNNNNNNNNNNkk.....knk',
+    '....kkkkkkkkkkkkkk.......knk',
+    '.........................kkk',
+  ],
+  // The legs of the mammoth: two frames. 'n' is a near leg, 'N' is a far leg.
+  mleg0: [
+    'knnk.kNNk..kNNk.knnk',
+    'knnk.kNNk..kNNk.knnk',
+    'knnk..kNNk.kNNk..knnk',
+    'knnk..kNNk.kNNk..knnk',
+    'kkkk..kkkk.kkkk..kkkk',
+  ],
+  mleg1: [
+    '.knnkkNNk...kNNkknnk',
+    '.knnkkNNk...kNNkknnk',
+    '..knnkNNk..kNNk.knnk',
+    '..knnkNNk..kNNk.knnk',
+    '..kkkkkkk..kkkk.kkkk',
+  ],
+  ptero: [
+    '.....................kk',
+    '...................kkrk',
+    '.................kkrrkkkkk',
+    '................krrkooowkkkkkkk',
+    'k...............kkkooookkyyyyyyk',
+    'kkk......kkkkkkkkoooook.kkkkkkk',
+    '.krkkkkkkooooooooooook',
+    '..kkroooooooooosssskk',
+    '....kkkkoooosssskkk',
+    '........kkkkkkkk',
+  ],
+  // The wing of the pterosaur: up, flat and down.
+  pwUp: [
+    'kk',
+    'krkk',
+    '.krrkk',
+    '.krrrrkk',
+    '..krrrrrkk',
+    '..krrrrrrrk',
+    '...krrrrrrrk',
+    '...krrrrrrrrk',
+  ],
+  pwMid: [
+    'kkkkkkkkkkkk',
+    '.krrrrrrrrk',
+    '..kkkkkkkk',
+  ],
+  pwDown: [
+    '...krrrrrrrk',
+    '...krrrrrrk',
+    '..krrrrrk',
+    '..krrrkk',
+    '.krrkk',
+    '.kkk',
+  ],
+  bolt: [
+    '...yy',
+    '..yy',
+    '.yyyy',
+    '...yy',
+    '..yy',
+    '.yy',
+    '.y',
+  ],
+  pine: [
+    '...g',
+    '..gGg',
+    '..gwg',
+    '.gGGGg',
+    '.gGwGg',
+    'gGGGGGg',
+    'gwGGGwg',
+    '...N',
+    '...N',
+  ],
   palm: [
     '...gg....gg',
     '.gGGGg..gGGGg',
@@ -287,16 +418,24 @@ const ART = {
 /**
  * The animals.
  * body:   the sprite, with an optional list of colour changes
- * legs:   true for an animal on two legs
+ * legs:   the frames of the legs, for an animal that walks. `stand` is the frame of a still picture.
+ * legX, legY: the position of the legs below the body. `slow` halves the speed of the legs.
  * foot:   the column of the middle of the feet (or of the body, for an animal that floats)
  * eye, mouth, sweat: the positions of the small changes for a mood
  */
+const BIPED = ['legs0', 'legs1', 'legs2', 'legs3'];
 const ANIMALS = {
-  runner: { body: 'runner', legs: true, foot: 10, eye: [17, 1], mouth: [19, 7], sweat: [11, 2] },
-  herb: { body: 'herb', swap: { G: 'o', g: 'r', l: 's' }, legs: true, foot: 10, eye: [22, 1], mouth: [24, 5], sweat: [16, 2] },
-  rex: { body: 'rex', swap: { G: 'p', g: 'P', l: 's' }, legs: true, foot: 11, roar: ['rexRoar', 13, 6] },
+  runner: { body: 'runner', legs: BIPED, stand: 'legsStand', foot: 10, eye: [17, 1], mouth: [19, 7], sweat: [11, 2] },
+  herb: { body: 'herb', swap: { G: 'o', g: 'r', l: 's' }, legs: BIPED, stand: 'legsStand', foot: 10, eye: [22, 1], mouth: [24, 5], sweat: [16, 2] },
+  mom: { body: 'runner', swap: { G: 'm', g: 'R', l: 's' }, legs: BIPED, stand: 'legsStand', foot: 10, eye: [17, 1], mouth: [19, 7], mouthKey: 'R', sweat: [11, 2], carry: ['egg', 18, 9] },
+  rex: { body: 'rex', swap: { G: 'p', g: 'P', l: 's' }, legs: BIPED, stand: 'legsStand', legX: 1, foot: 11, hunter: true, roar: ['rexRoar', 13, 6] },
+  thief: { body: 'runner', swap: { G: 'p', g: 'P', l: 'c' }, legs: BIPED, stand: 'legsStand', foot: 10, hunter: true, brow: [16, 1] },
+  babyS: { body: 'babyS', swap: { o: 'o' }, legs: ['bleg0', 'bleg1'], stand: 'bleg0', slow: true, foot: 5, mouth: [7, 4] },
+  babyM: { body: 'babyM', legs: ['bleg0', 'bleg1'], stand: 'bleg0', legX: 2, slow: true, foot: 7, mouth: [11, 5] },
+  mammoth: { body: 'mammoth', legs: ['mleg0', 'mleg1'], stand: 'mleg0', legX: 2, legY: 14, slow: true, foot: 12, eye: [22, 4], sweat: [17, 1] },
+  ptero: { body: 'ptero', wings: [['pwUp', 6, -2], ['pwMid', 8, 5], ['pwDown', 6, 7], ['pwMid', 8, 5]], foot: 15, mid: 6, mouth: [26, 5], sweat: [14, 2] },
   plesio: { body: 'plesio', flippers: [8, 12], foot: 16, mid: 10, eye: [27, 1], mouth: [29, 5], sweat: [21, 2] },
-  shark: { body: 'shark', foot: 16, mid: 7, roar: ['sharkRoar', 24, 9] },
+  shark: { body: 'shark', foot: 16, mid: 7, hunter: true, roar: ['sharkRoar', 24, 9] },
 };
 
 // A small random generator with a seed, so that the picture is the same each time.
@@ -313,7 +452,7 @@ function makeCanvas(width, height) {
 }
 
 /** Draw the rows of a sprite on a new canvas with the colours of `pal`. */
-function bake(rows, pal, swap = {}) {
+export function bake(rows, pal, swap = {}) {
   const c = makeCanvas(Math.max(...rows.map((r) => r.length)), rows.length);
   const ctx = c.getContext('2d');
   rows.forEach((row, y) => {
@@ -361,12 +500,17 @@ export function createPixelScene(container) {
   let jumps = 0; // jumps that remain in a celebration
   let jumpT = 0;
   let shake = 0;
+  let growth = 0; // the size of the baby in the "baby" story, 0 to 1
   let pal = DAY;
   let layers = null; // the tiles of the layers that scroll
   const sprites = new Map();
   const particles = [];
 
   const sea = () => story.world === 'sea';
+  const sky = () => story.world === 'sky';
+  const snow = () => story.world === 'snow';
+  const floats = () => sea() || sky();
+  const calm = () => story.threat === 'none';
   const px = (n) => Math.round(n / scale); // CSS pixels to canvas pixels
 
   function sprite(name, swap) {
@@ -429,11 +573,32 @@ export function createPixelScene(container) {
     return c;
   }
 
+  // A tile of clouds for the sky world. `size` is the scale of the clouds.
+  function cloudTile(seed, height, size, step) {
+    const c = makeCanvas(TILE, height);
+    const t = c.getContext('2d');
+    t.imageSmoothingEnabled = false;
+    const r = seeded(seed);
+    const img = sprite('cloud');
+    for (let x = 4; x < TILE - img.width * size; x += step + Math.floor(r() * step)) {
+      t.drawImage(img, x, Math.floor(r() * (height - img.height * size)), img.width * size, img.height * size);
+    }
+    return c;
+  }
+
   function buildLayers() {
     sprites.clear();
-    const far = sea()
-      ? hillTile(11, px(20), px(64), 'D')
-      : hillTile(11, px(26), px(70), 'h');
+    if (sky()) {
+      layers = { far: cloudTile(5, Math.round(H * 0.7), 1, 34), near: cloudTile(8, px(BAND) + 20, 2, 60), floor: makeCanvas(1, 1) };
+      return;
+    }
+    const plant = (name) => (t, base, heights, r) => {
+      for (let x = 10; x < TILE - 16; x += 40 + Math.floor(r() * 36)) {
+        const img = sprite(name);
+        t.drawImage(img, x, base - heights[(x + (img.width >> 1)) >> 1] - img.height + 2);
+      }
+    };
+    const far = sea() ? hillTile(11, px(20), px(64), 'D') : hillTile(11, px(26), px(70), snow() ? 'e' : 'h');
     const near = sea()
       ? hillTile(23, px(6), px(26), 'B', (t, base, heights, r) => {
         for (let x = 12; x < TILE - 8; x += 22 + Math.floor(r() * 30)) {
@@ -441,22 +606,17 @@ export function createPixelScene(container) {
           t.drawImage(img, x, base - heights[x >> 1] - img.height + 3);
         }
       })
-      : hillTile(23, px(8), px(34), 'H', (t, base, heights, r) => {
-        for (let x = 10; x < TILE - 16; x += 40 + Math.floor(r() * 36)) {
-          const img = sprite('palm');
-          t.drawImage(img, x, base - heights[(x + 6) >> 1] - img.height + 2);
-        }
-      });
+      : hillTile(23, px(8), px(34), snow() ? 'w' : 'H', plant(snow() ? 'pine' : 'palm'));
     // The things on the ground: plants, rocks and marks.
     const floorH = Math.max(8, H - groundY + 8);
     const floor = makeCanvas(TILE, floorH);
     const t = floor.getContext('2d');
     const r = seeded(43);
     for (let x = 6; x < TILE - 10; x += 18 + Math.floor(r() * 34)) {
-      const img = sprite(r() < 0.3 ? 'rock' : sea() ? 'coral' : 'fern');
+      const img = sprite(r() < 0.3 || snow() ? 'rock' : sea() ? 'coral' : 'fern');
       t.drawImage(img, x, 8 - img.height + 1);
     }
-    t.fillStyle = pal[sea() ? 'S' : 'n'];
+    t.fillStyle = pal[sea() ? 'S' : snow() ? 'e' : 'n'];
     for (let x = 3; x < TILE - 8; x += 14 + Math.floor(r() * 22)) {
       t.fillRect(x, 8 + 4 + Math.floor(r() * Math.max(1, floorH - 14)), 3 + Math.floor(r() * 4), 1);
     }
@@ -486,9 +646,9 @@ export function createPixelScene(container) {
   }
 
   // ---------- Positions ----------
-  const heroX = () => Math.round(W * (0.8 - 0.5 * shown));
+  const heroX = () => Math.round(calm() ? W * 0.62 : W * (0.8 - 0.5 * shown));
   // The level of the feet of an animal on the ground, or of the middle of an animal that floats.
-  const heroY = () => (sea() ? H - px(62) : H - px(42));
+  const heroY = () => (floats() ? H - px(62) : H - px(42));
   // The position of the front of the danger.
   const frontX = (gap) => (shown / MAX_DANGER) * (heroX() - gap);
   const craterX = () => Math.max(px(64), Math.round(W * 0.15));
@@ -496,7 +656,7 @@ export function createPixelScene(container) {
 
   // ---------- Particles ----------
   // Gravity of each kind of particle, in canvas pixels per second squared.
-  const GRAVITY = { rock: 170, star: 80, drop: 140, dust: 0, bubble: 0, meteor: 0 };
+  const GRAVITY = { rock: 170, star: 80, drop: 140, leaf: 20, dust: 0, flake: 0, bubble: 0, meteor: 0 };
   function spawn(kind, x, y, vx, vy, life) {
     particles.push({ kind, x, y, vx, vy, life, age: 0, hot: Math.random() < 0.5 });
   }
@@ -517,7 +677,9 @@ export function createPixelScene(container) {
       else if (p.kind === 'meteor') put(sprite('meteor'), x - 5, y - 5);
       else if (p.kind === 'rock') rect(x, y, 2, 2, p.hot ? 'o' : 'N');
       else if (p.kind === 'drop') rect(x, y, 1, 2, 'w');
-      else rect(x, y, p.age < p.life * 0.5 ? 2 : 1, p.age < p.life * 0.5 ? 2 : 1, 's');
+      else if (p.kind === 'flake') rect(x, y, 1, 1, 'w');
+      else if (p.kind === 'leaf') rect(x, y, 2, 2, 'G');
+      else rect(x, y, p.age < p.life * 0.5 ? 2 : 1, p.age < p.life * 0.5 ? 2 : 1, snow() ? 'e' : 's');
     }
   }
 
@@ -531,7 +693,9 @@ export function createPixelScene(container) {
       return;
     }
     const night = pal === NIGHT;
-    if (theme === 'meteors') bands([['D', 0.3], ['P', 0.6], ['r', 0.85], ['o', 1]], landY);
+    if (sky()) bands([['b', 0.5], ['c', 1]], H);
+    else if (snow()) bands([['b', 0.45], ['c', 1]], landY);
+    else if (theme === 'meteors') bands([['D', 0.3], ['P', 0.6], ['r', 0.85], ['o', 1]], landY);
     else if (theme === 'volcano') bands([['b', 0.35], ['c', 0.75], ['s', 1]], landY);
     else bands([['b', 0.4], ['c', 1]], landY);
     if (night || theme === 'meteors') {
@@ -549,7 +713,7 @@ export function createPixelScene(container) {
     const sy = px(34);
     disc(ctx, sx, sy, px(20), night ? 'w' : 'y');
     if (night) disc(ctx, sx + px(8), sy - px(5), px(15), theme === 'meteors' ? 'D' : 'b'); // the dark part of the moon
-    if (theme !== 'volcano') {
+    if (theme !== 'volcano' && !sky()) {
       const cloud = sprite('cloud');
       const off = Math.floor(scroll * 0.04);
       for (const [x, y] of [[20, 14], [110, 6], [190, 20]]) {
@@ -604,6 +768,9 @@ export function createPixelScene(container) {
     if (sea()) {
       rect(0, groundY, W, H - groundY, 's');
       rect(0, groundY, W, 1, 'w');
+    } else if (snow()) {
+      rect(0, groundY, W, H - groundY, 'w');
+      rect(0, groundY, W, 1, 'c');
     } else {
       rect(0, groundY, W, H - groundY, 'S');
       rect(0, groundY, W, 2, 'G');
@@ -620,10 +787,9 @@ export function createPixelScene(container) {
 
   // A flow from the left edge: lava or water. The surface moves in steps.
   function drawFlow() {
-    const lava = story.flow === 'lava';
-    const [top1, top2, body, deep] = lava ? ['y', 'o', 'r', 'R'] : ['w', 'c', 'b', 'B'];
+    const [top1, top2, body, deep] = { lava: ['y', 'o', 'r', 'R'], water: ['w', 'c', 'b', 'B'], snow: ['w', 'w', 'c', 'e'] }[story.flow];
     const front = Math.max(8, Math.round(frontX(22)));
-    const top = groundY + px(16);
+    const top = groundY + px(16) - (story.flow === 'snow' ? px(30) : 0); // the snow is high
     const tick = Math.floor(time * SPRITE_FPS);
     const round = [0, 0, 1, 2, 4, 7]; // the round shape of the front
     for (let x = 0; x < front; x += 1) {
@@ -652,44 +818,57 @@ export function createPixelScene(container) {
     const a = ANIMALS[kind];
     const body = sprite(a.body, a.swap);
     const left = x - a.foot;
-    const wag = Math.floor(tick / 3) % 2; // the tail moves up and down by one pixel
+    const moves = frame != null;
+    const wag = moves ? Math.floor(tick / 3) % 2 : 0; // the tail moves up and down by one pixel
+    let top = y - (a.mid ?? 0);
     if (a.legs) {
-      const moves = frame != null;
-      const legs = sprite(moves ? 'legs' + (tick % 4) : 'legsStand', a.swap);
-      const bob = moves && tick % 2 ? -1 : 0;
-      const top = y - legs.height - body.height + 1 + bob;
-      put(legs, left + (a.foot - 10), y - legs.height + 1);
-      ctx.drawImage(body, 0, 0, 5, body.height, left, top + wag, 5, body.height);
-      ctx.drawImage(body, 5, 0, body.width - 5, body.height, left + 5, top, body.width - 5, body.height);
-      overlays(a, left, top, mood, tick);
-      return;
+      const beat = a.slow ? tick >> 1 : tick;
+      const legs = sprite(moves ? a.legs[beat % a.legs.length] : a.stand, a.swap);
+      const legTop = y - legs.height + 1;
+      top = legTop - (a.legY ?? body.height) + (moves && beat % 2 ? -1 : 0);
+      put(legs, left + (a.legX ?? 0), legTop);
     }
-    const top = y - a.mid;
-    if (a.flippers) put(sprite('flip' + (Math.floor(tick / 2) % 2)), left + a.flippers[0], top + a.flippers[1]);
+    if (a.flippers) put(sprite('flip' + ((tick >> 1) % 2)), left + a.flippers[0], top + a.flippers[1]);
     ctx.drawImage(body, 0, 0, 5, body.height, left, top + wag, 5, body.height);
     ctx.drawImage(body, 5, 0, body.width - 5, body.height, left + 5, top, body.width - 5, body.height);
+    if (a.wings) {
+      const [name, wx, wy] = a.wings[moves ? (tick >> 1) % a.wings.length : 0];
+      put(sprite(name, a.swap), left + wx, top + wy);
+    }
+    if (a.carry) put(sprite(a.carry[0]), left + a.carry[1], top + a.carry[2]);
     overlays(a, left, top, mood, tick);
   }
 
   // The small changes for a mood: the eye, the mouth, the sweat and the open mouth of a hunter.
   function overlays(a, left, top, mood, tick) {
-    if (a.roar) {
-      if (mood.roar) put(sprite(a.roar[0], a.swap), left + a.roar[1], top + a.roar[2]);
+    if (a.hunter) {
+      if (a.roar && mood.roar) put(sprite(a.roar[0], a.swap), left + a.roar[1], top + a.roar[2]);
+      if (a.brow) rect(left + a.brow[0], top + a.brow[1], 3, 1, 'k'); // an angry brow
       return;
     }
     if (mood.afraid) {
-      const [ex, ey] = a.eye;
-      rect(left + ex, top + ey, 3, 3, 'w');
-      rect(left + ex, top + ey + 1, 1, 1, 'k'); // the animal looks back at the danger
+      if (a.eye) {
+        const [ex, ey] = a.eye;
+        rect(left + ex, top + ey, 3, 3, 'w');
+        rect(left + ex, top + ey + 1, 1, 1, 'k'); // the animal looks back at the danger
+      }
       const [sx, sy] = a.sweat;
       const fall = tick % 4;
       rect(left + sx - fall, top + sy + fall, 1, 2, 'c');
       rect(left + sx - 3 + (fall >> 1), top + sy - 2 + fall, 1, 1, 'c');
     }
-    if (mood.happy) {
-      const [mx, my] = a.mouth;
-      rect(left + mx, top + my, 2, 1, 'm');
+    if (mood.happy && a.mouth) rect(left + a.mouth[0], top + a.mouth[1], 2, 1, a.mouthKey ?? 'm');
+  }
+
+  // The storm of the "flying" story: a dark cloud with lightning.
+  function drawStorm(tick) {
+    const x = Math.max(-20, Math.round(frontX(37)) - 17);
+    const y = H - px(BAND) + 12 + (frame != null ? Math.round(Math.sin(time * 1.4) * 1.3) : 0);
+    if (scared > 0.9 || (shown > 0.6 && tick % 10 < 2)) put(sprite('bolt'), x + 2, y + 7);
+    for (const [dx, dy, r, key] of [[3, -6, 7, 'e'], [-6, -3, 6, 'e'], [0, 0, 9, 'E'], [11, 2, 7, 'E'], [-10, 3, 7, 'E'], [18, 5, 5, 'E']]) {
+      disc(ctx, x + dx, y + dy, r, key);
     }
+    disc(ctx, x + 2, y + 5, 5, 'k', true); // the dark part below
   }
 
   function draw() {
@@ -705,22 +884,33 @@ export function createPixelScene(container) {
     if (shake > 0.5 && frame != null) ctx.translate(tick % 2 ? 1 : -1, 0);
 
     drawSky();
-    if (!sea()) drawVolcano();
-    tile(layers.far, 0.12, sea() ? groundY : landY);
-    tile(layers.near, 0.3, sea() ? groundY : landY);
-    drawGround();
+    if (sky()) {
+      tile(layers.far, 0.12, Math.round(H * 0.8));
+      tile(layers.near, 0.5, H + 6);
+    } else {
+      if (!sea()) drawVolcano();
+      tile(layers.far, 0.12, sea() ? groundY : landY);
+      tile(layers.near, 0.3, sea() ? groundY : landY);
+      drawGround();
+    }
 
     const x = heroX();
     const y = heroY();
     const jump = jumps > 0 || jumpT > 0 ? Math.round(Math.sin(Math.min(1, jumpT) * Math.PI) * 11) : 0;
-    const afraid = scared > 0 || shown > 0.6;
+    const afraid = !calm() && (scared > 0 || shown > 0.6);
     const mood = { afraid, happy: happy > 0, roar: scared > 0.5 };
-    const drift = sea() && frame != null ? Math.round(Math.sin(time * 2.2) * 1.6) : 0;
-    if (!sea()) rect(x - 8 + (jump >> 2), y + 1, 16 - (jump >> 1), 1, 'N'); // the shadow
+    const drift = floats() && frame != null ? Math.round(Math.sin(time * 2.2) * 1.6) : 0;
+    if (!floats()) rect(x - 8 + (jump >> 2), y + 1, 16 - (jump >> 1), 1, snow() ? 'e' : 'N'); // the shadow
+
+    // The baby of the "baby" story walks behind the hero and grows.
+    if (theme === 'baby') {
+      drawAnimal(growth < 0.5 ? 'babyS' : 'babyM', x - 24 - Math.round(growth * 6), y, tick + 1, { happy: happy > 0 });
+    }
+    if (story.threat === 'storm') drawStorm(tick);
 
     if (story.threat === 'chaser') {
       const cx = Math.max(-30, Math.round(frontX(30)) - 12);
-      const bob = sea() && frame != null ? Math.round(Math.sin(time * 2.6) * 1.4) : 0;
+      const bob = floats() && frame != null ? Math.round(Math.sin(time * 2.6) * 1.4) : 0;
       drawAnimal(story.chaser, cx, y + bob, tick + 2, mood);
     }
     drawAnimal(story.hero, x, y - jump + drift, speed > 60 ? tick * 2 : tick, mood);
@@ -736,13 +926,15 @@ export function createPixelScene(container) {
     if (story.threat === 'meteors' && chance(0.8 + shown * 3)) dropMeteor(Math.random() * Math.max(14, frontX(16)));
     if (story.flow === 'water' && chance(8)) spawn('drop', Math.max(8, frontX(22)), groundY + 7, 14 + Math.random() * 20, -26 - Math.random() * 26, 0.6);
     if (story.flow === 'lava' && chance(3)) spawn('rock', Math.random() * Math.max(8, frontX(22)), groundY + 6, (Math.random() - 0.5) * 20, -30 - Math.random() * 30, 0.6);
-    if (!sea() && speed > 50 && chance(12)) spawn('dust', heroX() - 8, heroY(), -14 - Math.random() * 14, -6 - Math.random() * 8, 0.5);
+    if (snow() && chance(20)) spawn('flake', Math.random() * (W + 40), -2, -16 - Math.random() * 10, 20 + Math.random() * 16, 5);
+    if (story.flow === 'snow' && chance(14)) spawn('flake', Math.random() * Math.max(8, frontX(22)), groundY - 6 + Math.random() * 16, 30, -8 + Math.random() * 14, 0.8);
+    if (!floats() && speed > 50 && chance(12)) spawn('dust', heroX() - 8, heroY(), -14 - Math.random() * 14, -6 - Math.random() * 8, 0.5);
   }
 
   function step(dt) {
     time += dt;
     shown += (danger - shown) * Math.min(1, dt * 2.2);
-    const normal = 24 + 20 * shown;
+    const normal = calm() ? 15 : 24 + 20 * shown;
     speed += (normal - speed) * Math.min(1, dt * 0.9); // return to the normal speed
     scroll += speed * dt;
     scared = Math.max(0, scared - dt);
@@ -763,7 +955,7 @@ export function createPixelScene(container) {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.vy += GRAVITY[p.kind] * dt;
-      if (p.kind === 'bubble') p.x += Math.sin(p.age * 5 + p.y / 7) * 4 * dt;
+      if (p.kind === 'bubble' || p.kind === 'flake') p.x += Math.sin(p.age * 5 + p.y / 7) * 4 * dt;
       if (p.age >= p.life) {
         if (p.kind === 'meteor') {
           for (let k = 0; k < 6; k++) spawn('rock', p.x, p.y, (Math.random() - 0.5) * 72, -30 - Math.random() * 50, 0.7);
@@ -818,13 +1010,16 @@ export function createPixelScene(container) {
     get progress() {
       return 1 - danger / MAX_DANGER;
     },
-    /** Start again. Without a name that this prototype can draw, the scene selects a story at random. */
-    reset(name) {
+    /**
+     * Start again. Without `name`, the scene selects a story at random, not the same as before.
+     * `from` is the danger at the start.
+     */
+    reset(name, from = START_DANGER) {
       const others = PIXEL_THEMES.filter((t) => t !== theme);
       theme = PIXEL_THEMES.includes(name) ? name : others[Math.floor(Math.random() * others.length)];
       story = STORIES[theme];
-      danger = shown = START_DANGER;
-      scared = happy = jumps = jumpT = shake = 0;
+      danger = shown = Math.max(0, Math.min(MAX_DANGER, from));
+      scared = happy = jumps = jumpT = shake = growth = 0;
       particles.length = 0;
       layout();
       still();
@@ -843,6 +1038,10 @@ export function createPixelScene(container) {
       for (let i = 0; i < 6; i++) {
         spawn('star', heroX() + 3, heroY() - 20, (Math.random() - 0.3) * 54, -40 - Math.random() * 40, 0.9);
       }
+      if (theme === 'baby') {
+        growth = Math.min(1, growth + 0.1);
+        spawn('leaf', heroX() + 8, heroY() - 22, -40, -16, 0.8); // a leaf for the baby
+      }
       still();
     },
     /**
@@ -851,6 +1050,7 @@ export function createPixelScene(container) {
      */
     wrong(step = 0) {
       if (step) danger = Math.min(MAX_DANGER, danger + step);
+      if (calm()) return still(); // the calm story has no danger
       scared = 1.4;
       happy = 0;
       shake = 1;
@@ -871,6 +1071,7 @@ export function createPixelScene(container) {
       happy = 3;
       jumps = 3;
       jumpT = 0;
+      if (theme === 'baby') growth = 1;
       still();
     },
   };

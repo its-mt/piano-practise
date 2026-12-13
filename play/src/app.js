@@ -19,7 +19,7 @@ import { renderSong } from './songstaff.js';
 import { buildRecap, recordRecap, recapStreak } from './recap.js';
 import { initSpinners, renderSpinnerList, leaveSpinner } from './spinnerui.js';
 import { SPINNERS_KEY, loadSpinners } from './spinner.js';
-import { createScene } from './scene.js';
+import { createPixelScene as createScene } from './pixelscene.js'; // the 8-bit scene; scene.js has the SVG scene
 import { initEcho, startEcho, leaveEcho, echoNote } from './echoui.js';
 import { ECHO_KEY, loadEcho } from './echo.js';
 import { PROFILES_KEY, loadProfiles, saveKey, currentProfile } from './profiles.js';

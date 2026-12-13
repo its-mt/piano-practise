@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Pianosaur: pixel art for the logo and the icons</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 20px; background: #ddd; }
+    figure { margin: 0 0 24px; }
+    canvas { image-rendering: pixelated; display: block; background: repeating-conic-gradient(#ccc 0 25%, #eee 0 50%) 0 0 / 16px 16px; }
+    a { font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Pixel art for the logo and the icons</h1>
+  <p>This page draws the logo and the icons with the sprites and the palette of the game scene
+    (<code>play/src/pixelscene.js</code>). Each picture has a link that saves it at its final size.
+    Serve the repository (<code>npm start</code>) and open <code>/tools/pixel-assets.html</code>.</p>
+  <div id="out"></div>
+
+  <script type="module">
+    import { ART, DAY, bake } from '../play/src/pixelscene.js';
+
+    // The palette of the game, plus two colours of the site.
+    const P = { ...DAY, Y: '#fdef9f', T: '#12401c' };
+
+    // Letters of 7 rows for the word "Pianosaur".
+    const FONT = {
+      P: ['kkkk', 'k...k', 'k...k', 'kkkk', 'k', 'k', 'k'],
+      i: ['k', '.', 'k', 'k', 'k', 'k', 'k'],
+      a: ['', '', '.kk', '...k', '.kkk', 'k..k', '.kkk'],
+      n: ['', '', 'kkk', 'k..k', 'k..k', 'k..k', 'k..k'],
+      o: ['', '', '.kk', 'k..k', 'k..k', 'k..k', '.kk'],
+      s: ['', '', '.kkk', 'k', '.kk', '...k', 'kkk'],
+      u: ['', '', 'k..k', 'k..k', 'k..k', 'k..k', '.kkk'],
+      r: ['', '', 'k.k', 'kk', 'k', 'k', 'k'],
+    };
+
+    const spr = (name, swap) => bake(ART[name], P, swap);
+    function make(w, h) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      return [c, ctx];
+    }
+    const fill = (ctx, x, y, w, h, key) => { ctx.fillStyle = P[key]; ctx.fillRect(x, y, w, h); };
+    const big = (ctx, img, x, y, n = 2) => ctx.drawImage(img, x, y, img.width * n, img.height * n);
+
+    /** The green dinosaur of the game with a happy face. */
+    function runner() {
+      const b = spr('runner');
+      const l = spr('legsStand');
+      const [c, ctx] = make(Math.max(b.width, l.width), b.height + l.height);
+      ctx.drawImage(l, 0, b.height);
+      ctx.drawImage(b, 0, 0);
+      fill(ctx, 17, 2, 3, 2, 'G'); // a closed, happy eye
+      fill(ctx, 17, 3, 1, 1, 'k');
+      fill(ctx, 18, 2, 1, 1, 'k');
+      fill(ctx, 19, 3, 1, 1, 'k');
+      fill(ctx, 19, 7, 2, 1, 'm');
+      return c;
+    }
+    // The head and the body of the dinosaur on a yellow tile.
+    function tile(size, round) {
+      const [c, ctx] = make(size, size);
+      fill(ctx, 0, 0, size, size, 'Y');
+      const d = runner();
+      const off = (size - 20) >> 1;
+      ctx.drawImage(d, 7, 0, 18, 19, off + 1, off + 1, 18, 19);
+      if (round) for (const [x, y] of [[0, 0], [1, 0], [0, 1]]) {
+        for (const [fx, fy] of [[x, y], [size - 1 - x, y], [x, size - 1 - y], [size - 1 - x, size - 1 - y]]) ctx.clearRect(fx, fy, 1, 1);
+      }
+      return c;
+    }
+
+    function drawLogo() {
+      const [c, ctx] = make(107, 20);
+      ctx.drawImage(tile(20, true), 0, 0);
+      let x = 25;
+      for (const ch of 'Pianosaur') {
+        const glyph = bake(FONT[ch], P, { k: 'T' });
+        big(ctx, glyph, x, 3);
+        x += (Math.max(...FONT[ch].map((r) => r.length)) + 1) * 2;
+      }
+      return c;
+    }
+
+    /**
+     * The pictures. `file` is the file in `assets/`, `scale` is the size of one pixel,
+     * and `pad` adds a yellow edge.
+     */
+    const pictures = [
+      { file: 'logo.webp', canvas: drawLogo(), scale: 13 },
+      { file: 'favicon-48.png', canvas: tile(24, true), scale: 2 },
+      { file: 'icon-192.png', canvas: tile(24, true), scale: 8 },
+      { file: 'apple-touch-icon.png', canvas: tile(24, false), scale: 7, pad: 6 },
+    ];
+
+    function final(p) {
+      const pad = p.pad ?? 0;
+      const [c, ctx] = make(p.canvas.width * p.scale + pad * 2, p.canvas.height * p.scale + pad * 2);
+      if (pad) fill(ctx, 0, 0, c.width, c.height, 'Y');
+      ctx.drawImage(p.canvas, pad, pad, p.canvas.width * p.scale, p.canvas.height * p.scale);
+      return c;
+    }
+
+    window.pixelAssets = pictures.map((p) => ({ file: p.file, scale: p.scale, pad: p.pad ?? 0, png: p.canvas.toDataURL('image/png') }));
+    for (const p of pictures) {
+      const fig = document.createElement('figure');
+      const show = p.canvas;
+      show.style.width = Math.min(1000, show.width * 8) + 'px';
+      const link = document.createElement('a');
+      const out = final(p);
+      link.textContent = `Save ${p.file} (${out.width} by ${out.height})`;
+      link.download = p.file;
+      link.href = out.toDataURL(p.file.endsWith('.webp') ? 'image/webp' : 'image/png', 1);
+      fig.append(show, link);
+      document.getElementById('out').append(fig);
+    }
+  </script>
+</body>
+</html>
