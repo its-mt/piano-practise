@@ -50,11 +50,11 @@
           <span class="desc">Read the note length. Hold the key or tap the rhythm in time.</span>
           <em id="timingProgress"></em>
         </button>
-        <button class="modecard" data-mode="songs">
-          <span class="emoji">🦖</span>
-          <strong>Songs</strong>
-          <span class="desc">Play a full melody. Help the dinosaur escape the volcano.</span>
-          <em id="songsProgress"></em>
+        <button class="modecard" data-mode="practice">
+          <span class="emoji">🗓️</span>
+          <strong>Practice</strong>
+          <span class="desc">Plan the week. List your pieces, pick the focus pieces and tick each session.</span>
+          <em id="practiceProgress"></em>
         </button>
       </div>
       <h2 class="sectionhead">Games</h2>
@@ -189,6 +189,58 @@
       <ul id="spinnerGrid" class="levelgrid"></ul>
     </section>
 
+    <!-- Practice: the schedule of the week and the repertoire -->
+    <section id="screen-practice" class="screen" hidden>
+      <header class="top">
+        <button class="pill back" data-to="home">‹ Home</button>
+        <h2>Practice</h2>
+        <span></span>
+      </header>
+      <div class="practicescene">
+        <div id="practiceSceneBg" class="scenebg"></div>
+        <div class="practicebadge"><b id="practiceSummary"></b><small id="weekLabel"></small></div>
+      </div>
+      <div id="dayDots" class="daydots"></div>
+
+      <h3 class="sectionhead">Focus pieces of this week</h3>
+      <div class="panel focuspanel">
+        <p id="focusEmpty" class="empty">Add your pieces to the repertoire first. It is at the bottom of this page.</p>
+        <div id="focusList" class="focuslist"></div>
+        <div class="row">
+          <small>The schedule gives each focus piece to each day. It adds one other piece that you can play, as a review.</small>
+          <button id="buildSchedule" class="pill primary">Build the schedule</button>
+        </div>
+      </div>
+
+      <h3 class="sectionhead">Schedule</h3>
+      <ul id="dayList" class="daylist"></ul>
+      <form id="addItemForm" class="panel row additem">
+        <b>Add</b>
+        <select id="itemPiece" aria-label="Piece"></select>
+        <select id="itemPart" aria-label="Part"></select>
+        <span>on</span>
+        <select id="itemDay" aria-label="Day"></select>
+        <button class="pill">＋ Add</button>
+      </form>
+
+      <h3 class="sectionhead">Repertoire</h3>
+      <div class="panel">
+        <p id="pieceEmpty" class="empty">You have no pieces. Type the name of a piece and click "＋ Add".</p>
+        <ul id="pieceList" class="piecelist"></ul>
+        <form id="addPieceForm" class="row">
+          <input type="text" id="newPieceTitle" placeholder="Name of the piece" aria-label="Name of the piece" autocomplete="off">
+          <button id="addPiece" class="pill">＋ Add</button>
+        </form>
+      </div>
+      <p class="fineprint">LH is left hand. RH is right hand. Click a part when you can play it.</p>
+      <div class="panel">
+        <label class="row">
+          <span><b>The week starts on</b><small>The first day of your practice week, for example the day of your lesson.</small></span>
+          <select id="startDay"></select>
+        </label>
+      </div>
+    </section>
+
     <!-- Players: the list of profiles -->
     <section id="screen-profiles" class="screen" hidden>
       <header class="top">
@@ -197,7 +249,7 @@
         <button id="newProfile" class="pill">＋ New</button>
       </header>
       <ul id="profileGrid" class="levelgrid profilegrid"></ul>
-      <p class="fineprint">Each player has their own levels, stats, achievements and daily recap. Settings and spinners are the same for all players.</p>
+      <p class="fineprint">Each player has their own levels, stats, achievements, daily recap and practice schedule. Settings and spinners are the same for all players.</p>
     </section>
 
     <!-- Players: the editor of one profile -->

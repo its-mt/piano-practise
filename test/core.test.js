@@ -12,6 +12,7 @@ import { analyzeFrame, WINDOW, FRAME_MS } from '../play/src/listen.js';
 import { newSpinner, cleanSpinner, loadSpinners, sectionAt, rotationFor, sectionPath, textColor, MAX_SECTIONS, MAX_LABEL } from '../play/src/spinner.js';
 import { EchoGame, loadEcho, MAX_NOTES } from '../play/src/echo.js';
 import { newProfiles, loadProfiles, addProfile, editProfile, removeProfile, currentProfile, saveKey, MAX_PROFILES, MAX_PROFILE_NAME, AVATARS } from '../play/src/profiles.js';
+import { newPractice, loadPractice, practiceKey, weekStart, addDays, dayName, getWeek, setStartDay, addPiece, removePiece, toggleFocus, addItem, buildSchedule, weekProgress, MAX_TITLE } from '../play/src/practice.js';
 import { buildRecap, learntLevels, recordRecap, recapStreak, dayBefore, RECAP_CARDS } from '../play/src/recap.js';
 
 function synth(freq, sampleRate, harmonics, n = 4096) {
@@ -597,4 +598,86 @@ test('profiles: damaged data gives safe profiles', () => {
   editProfile(store, 'p4', '   ', AVATARS[3]);
   assert.equal(store.list[0].name.length, MAX_PROFILE_NAME); // an empty name keeps the old name
   assert.equal(store.list[0].avatar, AVATARS[3]);
+});
+
+test('practice: the week starts on the selected day', () => {
+  // 2026-12-13 is a Sunday.
+  assert.equal(weekStart('2026-12-13', 0), '2026-12-13');
+  assert.equal(weekStart('2026-12-13', 1), '2026-12-07');
+  assert.equal(weekStart('2026-12-16', 3), '2026-12-16');
+  assert.equal(weekStart('2026-12-15', 3), '2026-12-09');
+  assert.equal(addDays('2026-12-30', 3), '2027-01-02');
+  assert.equal(dayName(3, 0), 'Wednesday');
+  assert.equal(dayName(3, 6), 'Tuesday');
+  assert.equal(practiceKey('p1'), 'piano-sight-reader.practice');
+  assert.equal(practiceKey('p2'), 'piano-sight-reader.practice.p2');
+});
+
+test('practice: the schedule gives each focus piece to each day, and one review piece', () => {
+  const p = newPractice();
+  const a = addPiece(p, '  Minuet 1 ');
+  const b = addPiece(p, 'Gavotte');
+  const c = addPiece(p, 'Twinkle');
+  const d = addPiece(p, 'New piece');
+  assert.equal(addPiece(p, '   '), null);
+  assert.equal(a.title, 'Minuet 1');
+  a.can.rh = true; // focus, the left hand is missing
+  c.can.both = true; // a review piece
+  b.can.lh = true; // a review piece
+  const week = getWeek(p, '2026-12-07');
+  toggleFocus(week, a.id);
+  toggleFocus(week, d.id);
+  buildSchedule(p, week);
+  assert.equal(week.days.length, 7);
+  for (const items of week.days) assert.equal(items.length, 3);
+  // Piece `a` needs only the left hand. Piece `d` needs the two hands in turn.
+  assert.deepEqual(week.days.map((items) => items[0].part), ['lh', 'lh', 'lh', 'lh', 'lh', 'lh', 'lh']);
+  assert.deepEqual(week.days.map((items) => items[1].part), ['lh', 'rh', 'lh', 'rh', 'lh', 'rh', 'lh']);
+  // The review pieces take turns, each with the best part that the player can play.
+  assert.deepEqual(week.days.slice(0, 3).map((items) => [items[2].piece, items[2].part]), [[b.id, 'lh'], [c.id, 'both'], [b.id, 'lh']]);
+  a.can.lh = true;
+  buildSchedule(p, week, [0, 2]);
+  assert.deepEqual(week.days.map((items) => items.length), [3, 0, 3, 0, 0, 0, 0]);
+  assert.equal(week.days[0][0].part, 'both'); // the two hands are known: hands together
+});
+
+test('practice: the progress counts complete sessions', () => {
+  const p = newPractice();
+  const a = addPiece(p, 'A');
+  const b = addPiece(p, 'B');
+  const week = getWeek(p, '2026-12-07');
+  assert.deepEqual(weekProgress(week), { sessions: 0, sessionsDone: 0, items: 0, itemsDone: 0 });
+  assert.equal(addItem(week, 0, a.id, 'lh'), true);
+  assert.equal(addItem(week, 0, a.id, 'lh'), false); // the same item two times
+  addItem(week, 0, b.id, 'both');
+  addItem(week, 3, b.id, 'rh');
+  week.days[0][0].done = true;
+  assert.deepEqual(weekProgress(week), { sessions: 2, sessionsDone: 0, items: 3, itemsDone: 1 });
+  week.days[0][1].done = true;
+  assert.deepEqual(weekProgress(week), { sessions: 2, sessionsDone: 1, items: 3, itemsDone: 2 });
+  toggleFocus(week, b.id);
+  removePiece(p, b.id);
+  assert.deepEqual(week.focus, []);
+  assert.deepEqual(weekProgress(week), { sessions: 1, sessionsDone: 1, items: 1, itemsDone: 1 });
+});
+
+test('practice: stored data is read safely, and a new start day keeps the week', () => {
+  assert.deepEqual(loadPractice(null), newPractice());
+  assert.deepEqual(loadPractice('{bad'), newPractice());
+  const p = newPractice();
+  const a = addPiece(p, 'x'.repeat(80));
+  assert.equal(a.title.length, MAX_TITLE);
+  addItem(getWeek(p, weekStart('2026-12-13', 1)), 2, a.id, 'rh');
+  assert.deepEqual(loadPractice(JSON.stringify(p)), p);
+  const bad = JSON.parse(JSON.stringify(p));
+  bad.startDay = 9;
+  bad.pieces.push({ id: 'evil', title: 'x' }, { id: a.id, title: 'copy' });
+  bad.weeks['2026-12-07'].days[1] = [{ piece: 's99', part: 'lh' }, { piece: a.id, part: 'feet' }];
+  bad.weeks.nonsense = { days: [] };
+  assert.deepEqual(loadPractice(JSON.stringify(bad)), p);
+  setStartDay(p, 3, '2026-12-13'); // Sunday: the week moves from Monday 7 to Wednesday 9
+  assert.deepEqual(Object.keys(p.weeks), ['2026-12-09']);
+  assert.equal(p.weeks['2026-12-09'].days[2][0].part, 'rh');
+  for (let i = 1; i <= 12; i++) getWeek(p, addDays('2026-12-09', 7 * i));
+  assert.equal(Object.keys(p.weeks).length, 8); // only the last weeks stay
 });

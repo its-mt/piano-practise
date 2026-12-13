@@ -12,6 +12,7 @@ import {
   removeProfile,
 } from './profiles.js';
 import { loadSave } from './progress.js';
+import { practiceKey } from './practice.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -110,6 +111,7 @@ function deleteDraft() {
   if (!confirm(`Delete ${profile.name} and all the progress of ${profile.name}? You cannot undo this.`)) return;
   if (!removeProfile(store, profile.id)) return;
   localStorage.removeItem(saveKey(profile.id));
+  localStorage.removeItem(practiceKey(profile.id));
   persist();
   onChange();
   show('profiles');

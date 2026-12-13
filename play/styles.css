@@ -473,3 +473,51 @@ button.pile.ready:focus-visible { outline: 3px solid var(--accent); outline-offs
 /* Buttons of the level-complete popup */
 .overlaybtns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
 .overlaybtns .pill { font-size: 1.05rem; padding: 10px 22px; }
+
+/* Practice: the picture of the week, the schedule and the repertoire */
+.practicescene { position: relative; height: 190px; border-radius: 24px; overflow: hidden; box-shadow: var(--shadow); isolation: isolate; }
+.practicebadge { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; background: color-mix(in srgb, var(--card) 88%, transparent); border-radius: 14px; padding: 8px 14px; box-shadow: var(--shadow); }
+.practicebadge small { color: var(--muted); }
+.daydots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 12px 0 4px; }
+.daydot { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; background: var(--card); border: 2px solid var(--border); border-radius: 12px; font-size: 0.8rem; color: var(--muted); }
+.daydot i { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.daydot.planned { color: var(--ink); }
+.daydot.done { background: color-mix(in srgb, var(--good) 16%, var(--card)); border-color: var(--good); color: var(--good); }
+.daydot.today { border-color: var(--accent); }
+.empty { color: var(--muted); margin: 0; padding: 14px 18px; }
+.focuslist { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 18px 4px; }
+.focuslist:empty { display: none; }
+.focuschip { font: inherit; color: var(--ink); background: var(--card); border: 2px solid var(--border); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.focuschip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
+.focuspanel .row small { color: var(--muted); }
+.focuspanel .row .pill { flex: none; }
+.daylist, .itemlist, .piecelist { list-style: none; margin: 0; padding: 0; }
+.daylist { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.daycard { background: var(--card); border: 2px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); padding: 12px 14px; }
+.daycard.today { border-color: var(--accent); }
+.daycard.done { border-color: var(--good); }
+.dayhead { display: flex; align-items: baseline; gap: 8px; }
+.dayhead small { color: var(--muted); }
+.daystate { margin-left: auto; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.daycard.done .daystate { color: var(--good); }
+.itemlist li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-top: 1px solid var(--border); margin-top: 6px; }
+.itemlist label { flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; cursor: pointer; min-width: 0; }
+.itemlist input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--good); flex: none; }
+.itemlist li.done .itemtitle { text-decoration: line-through; color: var(--muted); }
+.itemtitle { font-weight: 600; overflow-wrap: anywhere; }
+.tag { font-size: 0.72rem; font-weight: 700; border-radius: 999px; padding: 1px 9px; background: var(--track); color: var(--ink); white-space: nowrap; }
+.tag.focus { background: var(--accent-soft); color: var(--accent-text); }
+.part-lh { --part: #3b82c4; }
+.part-rh { --part: #d9583b; }
+.part-both { --part: #7c5cc4; }
+.tag[class*="part-"] { background: color-mix(in srgb, var(--part) 18%, var(--card)); color: color-mix(in srgb, var(--part) 70%, var(--ink)); }
+.iconbtn { flex: none; width: 30px; height: 30px; font-size: 1.1rem; line-height: 1; color: var(--muted); background: none; border: 0; border-radius: 8px; cursor: pointer; }
+.iconbtn:hover { background: var(--track); color: var(--bad); }
+.additem { flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+.additem select, #addPieceForm input { min-width: 0; }
+#addPieceForm input { flex: 1; }
+.piecerow { flex-wrap: wrap; }
+.piecerow b { flex: 1; min-width: 8em; overflow-wrap: anywhere; }
+.parts { display: flex; gap: 6px; }
+.partbtn { font: inherit; font-size: 0.85rem; font-weight: 700; color: var(--muted); background: var(--card); border: 2px solid var(--border); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.partbtn.on { border-color: var(--part); background: color-mix(in srgb, var(--part) 18%, var(--card)); color: color-mix(in srgb, var(--part) 70%, var(--ink)); }

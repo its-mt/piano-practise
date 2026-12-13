@@ -24,6 +24,7 @@ import { initEcho, startEcho, leaveEcho, echoNote } from './echoui.js';
 import { ECHO_KEY, loadEcho } from './echo.js';
 import { PROFILES_KEY, loadProfiles, saveKey, currentProfile } from './profiles.js';
 import { initProfiles, renderProfileList } from './profilesui.js';
+import { initPractice, renderPractice, practiceSummary } from './practiceui.js';
 import {
   ACHIEVEMENTS,
   newSave,
@@ -40,7 +41,7 @@ const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'piano-sight-reader.settings';
 const KEY_LOW = 36; // C2
 const KEY_HIGH = 84; // C6
-const SCREENS = ['home', 'levels', 'play', 'songs', 'song', 'settings', 'progress', 'spinners', 'spinner', 'spinneredit', 'echo', 'profiles', 'profileedit'];
+const SCREENS = ['home', 'levels', 'play', 'songs', 'song', 'settings', 'progress', 'spinners', 'spinner', 'spinneredit', 'echo', 'profiles', 'profileedit', 'practice'];
 const MIC_SCREENS = ['play', 'song', 'echo']; // the microphone is on only in these screens
 const MODE_NAMES = { key: 'Key', timing: 'Timing' };
 const PRAISE = ['Good job!', 'Great!', 'Super!', 'Well done!', 'Yes!', 'Perfect!', 'Brilliant!'];
@@ -125,6 +126,7 @@ function show(name) {
   if (name === 'songs') renderSongs();
   if (name === 'spinners') renderSpinnerList();
   if (name === 'profiles') renderProfileList();
+  if (name === 'practice') renderPractice();
   if (name === 'progress') renderProgress();
   scrollTo(0, 0);
 }
@@ -147,7 +149,7 @@ function renderHome() {
   $('echoProgress').textContent = echoBest ? `Best rally: ${echoBest}` : '2 players';
   const spinnerCount = loadSpinners(localStorage.getItem(SPINNERS_KEY)).length;
   $('spinnerProgress').textContent = spinnerCount === 1 ? '1 spinner saved' : `${spinnerCount} spinners saved`;
-  $('songsProgress').textContent = `${Object.keys(save.songs).length} of ${SONGS.length} songs complete`;
+  $('practiceProgress').textContent = practiceSummary();
   $('achCount').textContent = Object.keys(save.achievements).length;
 }
 
@@ -173,8 +175,8 @@ function renderLevels() {
 
 for (const btn of document.querySelectorAll('.modecard')) {
   btn.addEventListener('click', () => {
-    if (btn.dataset.mode === 'songs') {
-      show('songs');
+    if (btn.dataset.mode === 'practice') {
+      show('practice');
       return;
     }
     if (btn.dataset.mode === 'echo') {
@@ -897,9 +899,12 @@ function renderProgress() {
       '</ul>'
     : '<p class="muted">No answers in Timing mode.</p>';
 
-  const got = Object.keys(save.achievements).length;
-  html += `<h3>Achievements (${got} of ${ACHIEVEMENTS.length})</h3><ul class="achievements">`;
-  for (const a of ACHIEVEMENTS) {
+  // Songs are not in the app now. Their achievements show only if the player has them.
+  const songIds = ['first-song', 'three-stars', 'songbook'];
+  const shownAch = ACHIEVEMENTS.filter((a) => !songIds.includes(a.id) || save.achievements[a.id]);
+  const got = shownAch.filter((a) => save.achievements[a.id]).length;
+  html += `<h3>Achievements (${got} of ${shownAch.length})</h3><ul class="achievements">`;
+  for (const a of shownAch) {
     html += `<li class="${save.achievements[a.id] ? 'got' : ''}"><b>${a.title}</b><small>${a.desc}</small></li>`;
   }
   html += '</ul>';
@@ -1136,6 +1141,7 @@ $('resetProgress').addEventListener('click', () => {
 });
 
 initSpinners(show);
+initPractice({ profileId: () => profiles.current, today });
 initProfiles({
   show,
   store: profiles,
