@@ -393,6 +393,18 @@
       </div>
       <div class="panel">
         <div class="row">
+          <span><b>Save a backup file</b><small>All players, progress, spinners, practice schedules and settings in one file.</small></span>
+          <button id="saveBackup" class="pill">Save backup</button>
+        </div>
+        <div class="row">
+          <span><b>Restore from a backup file</b><small>Replace all data on this device with the data of a backup file.</small></span>
+          <button id="restoreBackup" class="pill">Restore…</button>
+          <input type="file" id="backupFile" accept="application/json,.json" hidden>
+        </div>
+        <div class="row"><small id="storageState"></small></div>
+      </div>
+      <div class="panel">
+        <div class="row">
           <span><b>Reset progress</b><small>Erase the levels, stats and achievements of the current player.</small></span>
           <button id="resetProgress" class="pill danger">Reset</button>
         </div>

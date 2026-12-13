@@ -13,6 +13,7 @@ import { newSpinner, cleanSpinner, loadSpinners, sectionAt, rotationFor, section
 import { EchoGame, loadEcho, MAX_NOTES } from '../play/src/echo.js';
 import { newProfiles, loadProfiles, addProfile, editProfile, removeProfile, currentProfile, saveKey, MAX_PROFILES, MAX_PROFILE_NAME, AVATARS } from '../play/src/profiles.js';
 import { newPractice, loadPractice, practiceKey, weekStart, addDays, dayName, getWeek, setStartDay, addPiece, removePiece, toggleFocus, addItem, buildSchedule, weekProgress, MAX_TITLE } from '../play/src/practice.js';
+import { PREFIX, META_KEY, SCHEMA, MIGRATIONS, snapshot, prepareStore, exportBackup, importBackup } from '../play/src/store.js';
 import { buildRecap, learntLevels, recordRecap, recapStreak, dayBefore, RECAP_CARDS } from '../play/src/recap.js';
 
 function synth(freq, sampleRate, harmonics, n = 4096) {
@@ -680,4 +681,137 @@ test('practice: stored data is read safely, and a new start day keeps the week',
   assert.equal(p.weeks['2026-12-09'].days[2][0].part, 'rh');
   for (let i = 1; i <= 12; i++) getWeek(p, addDays('2026-12-09', 7 * i));
   assert.equal(Object.keys(p.weeks).length, 8); // only the last weeks stay
+});
+
+// A fake localStorage for the tests of the store.
+class FakeStorage {
+  constructor(data = {}) {
+    this.map = new Map(Object.entries(data));
+  }
+  get length() {
+    return this.map.size;
+  }
+  key(i) {
+    return [...this.map.keys()][i] ?? null;
+  }
+  getItem(key) {
+    return this.map.has(key) ? this.map.get(key) : null;
+  }
+  setItem(key, value) {
+    this.map.set(key, String(value));
+  }
+  removeItem(key) {
+    this.map.delete(key);
+  }
+}
+
+// The data of schema 1, exactly as the app stored it in December 2026.
+// DO NOT CHANGE THESE STRINGS. They are data that is on the devices of users.
+const SCHEMA_1 = {
+  'piano-sight-reader.settings': '{"anyOctave":true,"sensitivity":7,"names":"uk","keyboard":true,"metronome":"tock","debugRecording":false,"autoFlip":false,"theme":"dark","accent":"blue"}',
+  'piano-sight-reader.profiles': '{"current":"p2","next":3,"list":[{"id":"p1","name":"Player 1","avatar":"🦕"},{"id":"p2","name":"Mia","avatar":"🦄"}]}',
+  'piano-sight-reader.save': '{"version":1,"mode":"timing","levels":{"key":{"unlocked":4,"current":3},"timing":{"unlocked":2,"current":2}},"done":{"key":false,"timing":false},"stats":{"key":{"correct":40,"incorrect":5},"timing":{"correct":9,"incorrect":2},"streak":3,"bestStreak":12,"notes":{"C4":{"c":10,"i":1}},"lengths":{"1":{"c":4,"i":0}},"days":["2026-12-12","2026-12-13"],"exactHolds":1,"levelsCompleted":4,"perfectLevels":1},"songs":{"twinkle":{"stars":2,"plays":1}},"recap":{"last":"2026-12-13","streak":2,"total":2},"achievements":{"first-note":"2026-12-12"}}',
+  'piano-sight-reader.save.p2': '{"version":1,"mode":"key","levels":{"key":{"unlocked":2,"current":2},"timing":{"unlocked":1,"current":1}},"done":{"key":false,"timing":false},"stats":{"key":{"correct":11,"incorrect":0},"timing":{"correct":0,"incorrect":0},"streak":11,"bestStreak":11,"notes":{},"lengths":{},"days":["2026-12-13"],"exactHolds":0,"levelsCompleted":1,"perfectLevels":1},"songs":{},"recap":{"last":null,"streak":0,"total":0},"achievements":{}}',
+  'piano-sight-reader.spinners': '[{"id":"sp1","name":"Warm up","sections":[{"label":"Scales","color":"#f25c54"},{"label":"Twinkle","color":"#3d9be0"},{"label":"Bow","color":"#43aa8b"}]}]',
+  'piano-sight-reader.echo': '{"swap":true,"best":6}',
+  'piano-sight-reader.practice': '{"startDay":3,"nextId":3,"pieces":[{"id":"s1","title":"Minuet 1","can":{"lh":false,"rh":true,"both":false}},{"id":"s2","title":"Gavotte","can":{"lh":true,"rh":true,"both":true}}],"weeks":{"2026-12-09":{"focus":["s1"],"days":[[{"piece":"s1","part":"lh","done":true},{"piece":"s2","part":"both","done":false}],[],[],[],[],[],[]]}}}',
+};
+
+test('store: the stored formats of schema 1 still load', () => {
+  // If this test fails, a loader dropped data of an older version.
+  // Correct the loader, or add a function to MIGRATIONS in store.js. Do not change SCHEMA_1.
+  const storage = new FakeStorage(SCHEMA_1);
+  const state = prepareStore(storage);
+  assert.equal(state.to, SCHEMA);
+  assert.deepEqual(state.damaged, []);
+  const get = (name) => storage.getItem(PREFIX + name);
+
+  const profiles = loadProfiles(get('profiles'));
+  assert.deepEqual(profiles.list.map((p) => [p.id, p.name, p.avatar]), [['p1', 'Player 1', '🦕'], ['p2', 'Mia', '🦄']]);
+  assert.equal(profiles.current, 'p2');
+
+  const save = loadSave(storage.getItem(saveKey('p1')));
+  assert.deepEqual(save.levels, { key: { unlocked: 4, current: 3 }, timing: { unlocked: 2, current: 2 } });
+  assert.deepEqual([save.stats.key.correct, save.stats.bestStreak, save.stats.notes.C4.c, save.stats.days.length], [40, 12, 10, 2]);
+  assert.deepEqual(save.recap, { last: '2026-12-13', streak: 2, total: 2 });
+  assert.deepEqual(save.achievements, { 'first-note': '2026-12-12' });
+  assert.deepEqual(save.songs, { twinkle: { stars: 2, plays: 1 } });
+  assert.equal(loadSave(storage.getItem(saveKey('p2'))).stats.key.correct, 11);
+
+  const spinners = loadSpinners(get('spinners'));
+  assert.equal(spinners.length, 1);
+  assert.deepEqual([spinners[0].name, spinners[0].sections.length, spinners[0].sections[1].label, spinners[0].sections[1].color], ['Warm up', 3, 'Twinkle', '#3d9be0']);
+
+  assert.deepEqual(loadEcho(get('echo')), { swap: true, best: 6 });
+
+  const practice = loadPractice(storage.getItem(practiceKey('p1')));
+  assert.deepEqual(practice, JSON.parse(SCHEMA_1['piano-sight-reader.practice']));
+
+  const settings = JSON.parse(get('settings'));
+  assert.deepEqual([settings.theme, settings.accent, settings.sensitivity, settings.autoFlip, settings.metronome], ['dark', 'blue', 7, false, 'tock']);
+});
+
+test('store: a migration changes the data and keeps a copy of the old data', () => {
+  const storage = new FakeStorage({ [PREFIX + 'echo']: '{"best":3}', [PREFIX + 'old']: '"x"', other: 'not ours' });
+  // Data with no meta key is schema 1. With no migrations, nothing changes.
+  assert.deepEqual(prepareStore(storage, [], '2026-12-14'), { status: 'ok', from: 1, to: 1, damaged: [] });
+  assert.equal(storage.getItem(META_KEY), '{"schema":1,"day":"2026-12-14"}');
+  const before = snapshot(storage);
+  assert.deepEqual(Object.keys(before), [PREFIX + 'echo', PREFIX + 'old']); // no meta key, no other keys
+
+  const migrations = [
+    (data) => {
+      data[PREFIX + 'new'] = data[PREFIX + 'old'];
+      delete data[PREFIX + 'old'];
+    },
+    (data) => {
+      data[PREFIX + 'echo'] = JSON.stringify({ ...JSON.parse(data[PREFIX + 'echo']), swap: true });
+    },
+  ];
+  const state = prepareStore(storage, migrations, '2026-12-15');
+  assert.deepEqual([state.status, state.from, state.to], ['migrated', 1, 3]);
+  assert.deepEqual(snapshot(storage), { [PREFIX + 'echo']: '{"best":3,"swap":true}', [PREFIX + 'new']: '"x"' });
+  assert.deepEqual(JSON.parse(storage.getItem(PREFIX + 'backup.migration')), { schema: 1, day: '2026-12-15', data: before });
+  assert.equal(storage.getItem('other'), 'not ours');
+  assert.equal(prepareStore(storage, migrations).status, 'ok'); // the migrations run one time only
+
+  // An old page with data from a newer version does not change the data.
+  const copy = new Map(storage.map);
+  assert.equal(prepareStore(storage, []).status, 'newer');
+  assert.deepEqual(storage.map, copy);
+
+  // A migration that fails does not change the data.
+  const bad = new FakeStorage({ [PREFIX + 'echo']: '{"best":3}' });
+  const fail = prepareStore(bad, [() => { throw new Error('bug'); }]);
+  assert.equal(fail.status, 'failed');
+  assert.deepEqual(bad.map, new Map([[PREFIX + 'echo', '{"best":3}']]));
+});
+
+test('store: damaged data gets a copy, and a backup file restores all data', () => {
+  const damaged = new FakeStorage({ [PREFIX + 'spinners']: '[{"id":"sp1"', [PREFIX + 'echo']: '{"best":2}' });
+  assert.deepEqual(prepareStore(damaged).damaged, [PREFIX + 'spinners']);
+  assert.equal(damaged.getItem(PREFIX + 'damaged.spinners'), '[{"id":"sp1"');
+
+  const tablet = new FakeStorage(SCHEMA_1);
+  prepareStore(tablet);
+  const file = JSON.parse(JSON.stringify(exportBackup(tablet, '2026-12-14T10:00:00.000Z')));
+  assert.deepEqual([file.app, file.format, file.schema, file.exported], ['pianosaur', 1, SCHEMA, '2026-12-14T10:00:00.000Z']);
+  assert.deepEqual(file.data, SCHEMA_1);
+
+  const phone = new FakeStorage({ [PREFIX + 'echo']: '{"best":1}', [PREFIX + 'save.p7']: '{"version":1}', other: 'stays' });
+  assert.deepEqual(importBackup(phone, file), { ok: true, keys: 7 });
+  assert.deepEqual(snapshot(phone), SCHEMA_1); // the old keys of the phone are gone
+  assert.equal(phone.getItem('other'), 'stays');
+  assert.equal(JSON.parse(phone.getItem(PREFIX + 'backup.restore')).data[PREFIX + 'echo'], '{"best":1}');
+
+  for (const wrong of [null, {}, { app: 'pianosaur', format: 1, schema: 1, data: {} }, { app: 'x', format: 1, schema: 1, data: SCHEMA_1 }]) {
+    assert.equal(importBackup(new FakeStorage(), wrong).ok, false);
+  }
+  assert.match(importBackup(new FakeStorage(), { ...file, schema: SCHEMA + 1 }).error, /newer version/);
+  // Keys that are not from the app, and internal keys, do not go into the storage.
+  const mixed = new FakeStorage();
+  importBackup(mixed, { ...file, data: { evil: '1', [META_KEY]: '{"schema":99}', [PREFIX + 'echo']: '{"best":4}', [PREFIX + 'n']: 5 } });
+  assert.deepEqual(snapshot(mixed), { [PREFIX + 'echo']: '{"best":4}' });
+  assert.equal(mixed.getItem('evil'), null);
+  assert.equal(MIGRATIONS.length + 1, SCHEMA);
 });

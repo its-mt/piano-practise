@@ -521,3 +521,6 @@ button.pile.ready:focus-visible { outline: 3px solid var(--accent); outline-offs
 .parts { display: flex; gap: 6px; }
 .partbtn { font: inherit; font-size: 0.85rem; font-weight: 700; color: var(--muted); background: var(--card); border: 2px solid var(--border); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
 .partbtn.on { border-color: var(--part); background: color-mix(in srgb, var(--part) 18%, var(--card)); color: color-mix(in srgb, var(--part) 70%, var(--ink)); }
+
+/* A button in a settings row keeps its width. */
+.row > .pill { flex: none; white-space: nowrap; }

@@ -1,3 +1,5 @@
+import { storeState } from './boot.js'; // keep this import first: it makes the stored data ready
+import { SCHEMA, exportBackup, importBackup } from './store.js';
 import { analyzeFrame, floorForSensitivity, WINDOW, FRAME_MS } from './listen.js';
 import { encodeWav } from './wav.js';
 import {
@@ -49,7 +51,12 @@ const PRAISE = ['Good job!', 'Great!', 'Super!', 'Well done!', 'Yes!', 'Perfect!
 const ACCENTS = ['green', 'blue', 'purple', 'rose'];
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 
-const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+let stored = {};
+try {
+  stored = JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? {};
+} catch {
+  // damaged settings: use the defaults
+}
 const settings = {
   anyOctave: stored.anyOctave ?? false,
   sensitivity: stored.sensitivity ?? 6,
@@ -1139,6 +1146,65 @@ $('resetProgress').addEventListener('click', () => {
   streak = 0;
   showToast('Progress erased');
 });
+
+// ---------- Backup and restore ----------
+
+$('saveBackup').addEventListener('click', () => {
+  const backup = exportBackup(localStorage);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 1)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `pianosaur-backup-${today()}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('Backup file saved');
+});
+$('restoreBackup').addEventListener('click', () => $('backupFile').click());
+$('backupFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  let backup = null;
+  try {
+    backup = JSON.parse(await file.text());
+  } catch {
+    // not JSON: importBackup gives the error text
+  }
+  const when = backup?.exported ? ` from ${String(backup.exported).slice(0, 10)}` : '';
+  if (!confirm(`Replace all data on this device with the backup${when}? This includes all players, spinners and practice schedules.`)) return;
+  const result = importBackup(localStorage, backup);
+  if (!result.ok) {
+    showToast(result.error);
+    return;
+  }
+  location.reload(); // the app reads all data again
+});
+
+// Ask the browser to keep the data when the device has little free space.
+async function protectStorage() {
+  let text = 'This browser cannot protect the data from automatic clean-up. Save a backup file from time to time.';
+  try {
+    if (navigator.storage?.persist) {
+      const kept = (await navigator.storage.persisted()) || (await navigator.storage.persist());
+      if (kept) text = 'The browser protects this data from automatic clean-up.';
+    }
+  } catch {
+    // keep the default text
+  }
+  $('storageState').textContent = `${text} Data version ${SCHEMA}.`;
+}
+protectStorage();
+
+if (storeState.status === 'newer') {
+  // A newer version of the app wrote the data. This old page must not change it.
+  showOverlay('🔄 Update necessary', 'This page is an old version of the app. Reload the page to get the new version.', [
+    ['Reload', () => location.reload()],
+  ]);
+} else if (storeState.status === 'failed') {
+  showToast('The app could not update the saved data. The data did not change.');
+} else if (storeState.damaged.length) {
+  showToast('Some saved data was damaged. The app kept a copy of it.');
+}
 
 initSpinners(show);
 initPractice({ profileId: () => profiles.current, today });
