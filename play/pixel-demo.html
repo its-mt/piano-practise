@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pianosaur: pixel scene demo</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    body { margin: 0; padding: 20px; background: var(--bg, #f4f1ea); color: var(--ink, #222); font-family: system-ui, sans-serif; }
+    h1 { font-size: 1.3rem; margin: 0 0 4px; }
+    h2 { font-size: 1rem; margin: 22px 0 8px; }
+    p { margin: 4px 0; max-width: 70ch; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; position: sticky; top: 0; z-index: 5; padding: 8px 0; background: var(--bg, #f4f1ea); }
+    .bar button, .bar select { font: inherit; padding: 8px 14px; border-radius: 10px; border: 2px solid #8884; background: var(--card, #fff); color: inherit; cursor: pointer; }
+    .bar label { display: flex; gap: 6px; align-items: center; }
+    .row { display: flex; flex-wrap: wrap; gap: 20px; }
+    figure { margin: 0; }
+    figcaption { font-size: 0.85rem; margin: 0 0 6px; opacity: 0.8; }
+    /* The demo stage: the same box as `.stage.withscene`, with a fixed size. */
+    .demostage { position: relative; box-sizing: border-box; padding: 64px 0 120px; border-radius: 24px; overflow: hidden; isolation: isolate; display: flex; gap: 22px; justify-content: center; box-shadow: 0 6px 20px #0003; }
+    .demostage.big { width: 640px; height: 500px; }
+    .demostage.phone { width: 340px; height: 390px; gap: 12px; }
+    /* Two blocks that show the area that the cards cover. */
+    .mock { height: 100%; aspect-ratio: 5 / 7; border-radius: 14px; background: #fffdf6; box-shadow: 0 4px 12px #0004; display: grid; place-items: center; color: #999; font-size: 0.8rem; }
+    .mock.back { background: repeating-linear-gradient(45deg, #2a8038, #2a8038 8px, #20692d 8px, #20692d 16px); }
+    #log { font-family: ui-monospace, monospace; font-size: 0.85rem; min-height: 2.6em; white-space: pre-line; }
+  </style>
+</head>
+<body>
+  <h1>Pixel scene demo</h1>
+  <p>Left: the SVG scene in use now. Right: the 8-bit prototype. The buttons control the two scenes together.</p>
+  <p>The flashcards have no way to lose. A wrong answer does not move the hero back. The danger only makes a show.</p>
+
+  <div class="bar">
+    <label>Story
+      <select id="story"></select>
+    </label>
+    <button id="correct">Correct</button>
+    <button id="wrong">Wrong</button>
+    <button id="celebrate">Celebrate</button>
+    <button id="restart">Start again</button>
+    <label><input type="checkbox" id="cards" checked> Show the cards</label>
+    <label><input type="checkbox" id="dark"> Dark theme</label>
+    <label><input type="checkbox" id="motion" checked> Motion</label>
+    <label title="In a song, a wrong note brings the danger nearer."><input type="checkbox" id="song"> Song rules</label>
+  </div>
+  <div id="log"></div>
+
+  <h2>Flashcard stage: 640 by 500</h2>
+  <div class="row">
+    <figure><figcaption>SVG (now)</figcaption><div class="demostage big"><div class="scenebg" data-scene="svg"></div><div class="mock">card</div><div class="mock back"></div></div></figure>
+    <figure><figcaption>Pixel (prototype)</figcaption><div class="demostage big"><div class="scenebg" data-scene="pixel"></div><div class="mock">card</div><div class="mock back"></div></div></figure>
+  </div>
+
+  <h2>Phone: 340 by 390</h2>
+  <div class="row">
+    <figure><figcaption>SVG (now)</figcaption><div class="demostage phone"><div class="scenebg" data-scene="svg"></div><div class="mock">card</div><div class="mock back"></div></div></figure>
+    <figure><figcaption>Pixel (prototype)</figcaption><div class="demostage phone"><div class="scenebg" data-scene="pixel"></div><div class="mock">card</div><div class="mock back"></div></div></figure>
+  </div>
+
+  <script type="module">
+    import { createScene } from './src/scene.js';
+    import { createPixelScene, PIXEL_THEMES } from './src/pixelscene.js';
+
+    const $ = (id) => document.getElementById(id);
+    const scenes = [...document.querySelectorAll('[data-scene]')].map((box) =>
+      (box.dataset.scene === 'pixel' ? createPixelScene : createScene)(box));
+    const pixel = scenes[1];
+    const all = (fn) => scenes.forEach(fn);
+    const percent = () => Math.round(pixel.progress * 100) + '%';
+    const say = (text) => { $('log').textContent = text; };
+
+    for (const name of PIXEL_THEMES) $('story').add(new Option(name, name));
+    // `?story=<name>` in the address selects the first story.
+    const asked = new URLSearchParams(location.search).get('story');
+    if (PIXEL_THEMES.includes(asked)) $('story').value = asked;
+
+    function restart() {
+      all((s) => s.reset($('story').value));
+      if ($('motion').checked) all((s) => s.start());
+      say(`Story: ${$('story').value}. Hero position: ${percent()}.`);
+    }
+
+    $('story').onchange = restart;
+    $('restart').onclick = restart;
+    $('correct').onclick = () => {
+      const before = percent();
+      all((s) => s.correct());
+      say(`Correct answer: the hero moves forward, from ${before} to ${percent()}.`);
+    };
+    $('wrong').onclick = () => {
+      const before = percent();
+      const step = $('song').checked ? 0.2 : 0;
+      all((s) => s.wrong(step));
+      say(step
+        ? `Wrong note in a song: the danger comes nearer. Hero position: ${before} to ${percent()}.`
+        : `Wrong answer on a flashcard: the danger makes a show. Hero position stays at ${percent()} (before: ${before}).`);
+    };
+    $('celebrate').onclick = () => {
+      all((s) => s.celebrate());
+      say(`Level complete: the hero jumps. Hero position: ${percent()}.`);
+    };
+    $('cards').onchange = (e) => document.querySelectorAll('.mock').forEach((m) => { m.style.visibility = e.target.checked ? '' : 'hidden'; });
+    $('dark').onchange = (e) => {
+      document.documentElement.dataset.theme = e.target.checked ? 'dark' : 'light';
+      all((s) => s.set((1 - pixel.progress) * 0.85)); // a still picture draws again; `set` keeps the position
+    };
+    // Motion off shows the picture as with "reduce motion": it changes only after an answer.
+    $('motion').onchange = (e) => all((s) => (e.target.checked ? s.start() : s.stop()));
+
+    restart();
+  </script>
+</body>
+</html>
