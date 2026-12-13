@@ -24,6 +24,7 @@
       <header class="top">
         <h1 class="brand"><img src="../assets/icon-192.png" alt="" width="40" height="40"><span>Pianosaur</span></h1>
         <div class="topbtns">
+          <button id="toProfiles" class="pill profilepill" aria-label="Change player"><span id="profileAvatar"></span> <span id="profileName" class="pname"></span></button>
           <button id="toProgress" class="pill" aria-label="Stats and achievements">🏆 <span id="achCount">0</span></button>
           <button id="toSettings" class="pill" aria-label="Settings">⚙️</button>
         </div>
@@ -72,7 +73,7 @@
         </button>
       </div>
       <p class="fineprint">
-        Free. Your progress is saved in this browser only. It does not move to other devices.
+        Free. Each player has their own progress. Your progress is saved in this browser only. It does not move to other devices.
         Results depend on your microphone and piano.
         <a href="../">About Pianosaur</a>
       </p>
@@ -101,7 +102,8 @@
       <div class="progress" title="Points to complete the level"><div id="progressFill"></div></div>
       <p id="hint" class="hint"></p>
 
-      <div class="stage">
+      <div id="stage" class="stage">
+        <div id="sceneBg" class="scenebg" hidden></div>
         <div id="slot" class="slot"></div>
         <button id="pile" class="pile" tabindex="-1" aria-label="Next card" disabled>
           <span class="cardback"></span>
@@ -187,6 +189,37 @@
       <ul id="spinnerGrid" class="levelgrid"></ul>
     </section>
 
+    <!-- Players: the list of profiles -->
+    <section id="screen-profiles" class="screen" hidden>
+      <header class="top">
+        <button class="pill back" data-to="home">‹ Home</button>
+        <h2>Who plays?</h2>
+        <button id="newProfile" class="pill">＋ New</button>
+      </header>
+      <ul id="profileGrid" class="levelgrid profilegrid"></ul>
+      <p class="fineprint">Each player has their own levels, stats, achievements and daily recap. Settings and spinners are the same for all players.</p>
+    </section>
+
+    <!-- Players: the editor of one profile -->
+    <section id="screen-profileedit" class="screen" hidden>
+      <header class="top">
+        <button class="pill back" data-to="profiles">‹ Back</button>
+        <h2 id="profileEditTitle"></h2>
+        <button id="saveProfile" class="pill primary">Save</button>
+      </header>
+      <div class="panel">
+        <label class="row">
+          <span><b>Name</b></span>
+          <input type="text" id="editProfileName" placeholder="Name" autocomplete="off">
+        </label>
+        <div class="row">
+          <span><b>Picture</b></span>
+          <div id="avatarGrid" class="avatargrid"></div>
+        </div>
+      </div>
+      <p class="center"><button id="deleteProfile" class="pill danger">Delete player</button></p>
+    </section>
+
     <!-- Games: one spinner -->
     <section id="screen-spinner" class="screen" hidden>
       <header class="top">
@@ -237,22 +270,11 @@
         <span class="spacer"></span>
       </header>
 
-      <div class="scene" aria-hidden="true">
-        <span class="sun">☀️</span>
-        <span class="cloud c1">☁️</span>
-        <span class="cloud c2">☁️</span>
-        <span class="volcano">🌋</span>
-        <span class="plant" style="left: 34%">🌿</span>
-        <span class="plant" style="left: 52%">🌴</span>
-        <span class="plant" style="left: 70%">🌿</span>
-        <span class="goal">🏝️</span>
-        <div class="ground"></div>
-        <div id="lava" class="lava"><span>🔥</span></div>
-        <span id="dino" class="dino"><span>🦖</span></span>
-      </div>
-
-      <div id="songScroll" class="songscroll">
-        <svg id="songStaff" role="img" aria-label="The melody"></svg>
+      <div id="songStage" class="songstage">
+        <div id="songSceneBg" class="scenebg"></div>
+        <div id="songScroll" class="songscroll">
+          <svg id="songStaff" role="img" aria-label="The melody"></svg>
+        </div>
       </div>
       <p id="songFeedback" class="feedback" aria-live="polite">&nbsp;</p>
     </section>
@@ -319,7 +341,7 @@
       </div>
       <div class="panel">
         <div class="row">
-          <span><b>Reset all progress</b><small>Erase levels, stats and achievements.</small></span>
+          <span><b>Reset progress</b><small>Erase the levels, stats and achievements of the current player.</small></span>
           <button id="resetProgress" class="pill danger">Reset</button>
         </div>
       </div>

@@ -273,47 +273,6 @@ button { cursor: pointer; }
 #keyboard circle { fill: #a9b8a3; pointer-events: none; }
 
 /* ---------- Songs ---------- */
-.scene {
-  position: relative; height: 150px; overflow: hidden;
-  border-radius: 20px; border: 1px solid var(--border);
-  background: linear-gradient(180deg, var(--sky1) 0%, var(--sky2) 70%);
-  box-shadow: var(--shadow);
-  font-size: 34px; line-height: 1;
-}
-.scene > span { position: absolute; }
-.scene .sun { top: 10px; right: 16px; font-size: 30px; }
-.scene .cloud { top: 14px; font-size: 26px; opacity: 0.9; animation: drift 14s ease-in-out infinite alternate; }
-.scene .c1 { left: 22%; }
-.scene .c2 { left: 60%; top: 30px; animation-duration: 19s; }
-@keyframes drift {
-  to { translate: 40px 0; }
-}
-.scene .volcano { left: -6px; bottom: 26px; font-size: 64px; }
-.scene .plant { bottom: 30px; font-size: 26px; translate: -50% 0; }
-.scene .goal { right: 6px; bottom: 28px; font-size: 44px; }
-.scene .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: linear-gradient(180deg, var(--ground1), var(--ground2)); }
-.lava {
-  position: absolute; left: 0; bottom: 0; height: 44px; width: 0;
-  background: linear-gradient(180deg, #ff9f43, #ee5253);
-  border-radius: 0 22px 0 0;
-  transition: width 0.5s ease-out;
-}
-.lava span { position: absolute; right: -8px; top: -22px; font-size: 28px; animation: flicker 0.5s infinite alternate; }
-@keyframes flicker {
-  to { scale: 1.2; translate: 0 -3px; }
-}
-.dino { bottom: 28px; left: 14%; font-size: 46px; translate: -50% 0; transition: left 0.45s cubic-bezier(0.3, 1.3, 0.5, 1); }
-.dino span { display: inline-block; scale: -1 1; } /* the dinosaur looks to the right */
-.dino.hop span { animation: hop 0.35s ease-out; }
-@keyframes hop {
-  50% { translate: 0 -16px; }
-}
-.dino.scared span { animation: scared 0.35s; }
-@keyframes scared {
-  25% { rotate: -14deg; }
-  75% { rotate: 14deg; }
-}
-
 .songscroll { overflow: hidden; margin: 18px 0 8px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); }
 #songStaff { display: block; height: 190px; transition: translate 0.4s ease-out; }
 #songStaff line { stroke: var(--ink); stroke-width: 1.2; }
@@ -442,3 +401,71 @@ button.pile.ready:focus-visible { outline: 3px solid var(--accent); outline-offs
   .echoball, .echoside { transition: none; }
   .echoball.fly, .echocount.bump { animation: none; }
 }
+
+/* ---------- The game scene behind the flashcards ---------- */
+.stage.withscene, .songstage { position: relative; padding: 64px 0 120px; border-radius: 24px; overflow: hidden; box-shadow: var(--shadow); isolation: isolate; }
+.songstage { padding-left: 14px; padding-right: 14px; margin: 6px 0 14px; }
+.songstage .songscroll { margin: 0; }
+.scenebg { position: absolute; inset: 0; z-index: -1; }
+.scenesvg { display: block; width: 100%; height: 100%; }
+.stage.withscene .slot { outline-color: rgb(255 255 255 / 0.75); background: rgb(255 255 255 / 0.18); }
+.stage.withscene .praise { text-shadow: 0 2px 0 #fff, 0 0 12px #fff; }
+.scenebg {
+  --sun: #ffe08a; --smoke: #8d8d98;
+  --volc1: #8a6a58; --volc2: #6f5345;
+  --hill1: #b5dfa6; --hill2: #8fcf7c;
+  --trunk: #9a7352; --leaf1: #3f9a4b; --leaf2: #2f7f3c;
+  --rock: #9aa39b; --dust: #d9cdb4;
+  --dino: var(--a-light); --dino-dark: var(--a-dark); --dino-belly: color-mix(in srgb, var(--a-light) 30%, #fffbe0);
+}
+[data-theme="dark"] .scenebg {
+  --sun: #d9dcf0; --smoke: #565a66;
+  --volc1: #4d3d38; --volc2: #3b2e2a;
+  --hill1: #2c4a37; --hill2: #26563a;
+  --trunk: #5f4a39; --leaf1: #2f7a3b; --leaf2: #235f2e;
+  --rock: #59625c; --dust: #6d665a;
+}
+.dk-herb { --dino: #f2c14e; --dino-dark: #c9922a; --dino-belly: #fff3c9; }
+.dk-baby { --dino: #f7d477; --dino-dark: #d9a53a; --dino-belly: #fff7da; }
+.dk-rex { --dino: #d9583b; --dino-dark: #a63a24; --dino-belly: #f6c9a8; }
+.dk-mom { --dino: #e58fb1; --dino-dark: #b95b84; --dino-belly: #ffe3ee; }
+.dk-thief { --dino: #8e6bd1; --dino-dark: #62429f; --dino-belly: #ded0f7; }
+.dk-mammoth { --dino: #a9744a; --dino-dark: #7b5030; --dino-belly: #c99a6e; }
+.dk-ptero { --dino: #e08a3c; --dino-dark: #b0622a; --dino-belly: #ffe1b8; }
+.dk-plesio { --dino: #3fb5a3; --dino-dark: #25857a; --dino-belly: #d3f5ea; }
+.dk-shark { --dino: #71849a; --dino-dark: #4b5c70; --dino-belly: #e9f0f6; }
+
+/* The worlds of the stories. Each world sets the colours and hides the parts that it does not use. */
+.scenesvg .clouds, .scenesvg .snowcap { display: none; }
+.story-predator .hot, .story-flood .hot, .story-eggs .hot, .story-baby .hot, .story-meteors .hot { display: none; }
+.story-meteors { --sky1: #3b3a63; --sky2: #e9a27a; --sun: #f6e7c1; }
+.world-snow { --sky1: #c9d9ea; --sky2: #eef4fa; --sun: #fdfdf2; --volc1: #8d98a8; --volc2: #76808f; --hill1: #e9f1f8; --hill2: #d7e5f1; --ground1: #f4f8fc; --ground2: #dfeaf3; --rock: #aab6c2; --dust: #ffffff; }
+.world-snow .hot, .world-snow .veg { display: none; }
+.world-snow .snowcap { display: inline; }
+.world-sky { --sky1: #8fc9f5; --sky2: #dff1ff; }
+.world-sky .volcano, .world-sky .ground, .world-sky .hills { display: none; }
+.world-sky .clouds { display: inline; }
+.world-sea { --sky1: #2f7fc4; --sky2: #0f4a86; --ground1: #e3cf9c; --ground2: #cdb67e; --leaf1: #2f9a86; --leaf2: #217565; --rock: #8fa2b0; }
+.world-sea .volcano, .world-sea .hills, .world-sea .sun { display: none; }
+.world-sea rect.ground + rect.ground { display: none; }
+.world-sea ellipse.ground { display: none; }
+[data-theme="dark"] .world-snow { --sky1: #2c3a4f; --sky2: #50627a; --hill1: #a9bccd; --hill2: #94a9bd; --ground1: #c3d2df; --ground2: #a9bccd; }
+[data-theme="dark"] .world-sky { --sky1: #1e3a5f; --sky2: #3f6a99; }
+[data-theme="dark"] .world-sea { --sky1: #17456f; --sky2: #0a2a4d; }
+
+/* Players (user profiles) */
+.profilepill .pname { display: inline-block; max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-weight: 700; }
+.profilepill { white-space: nowrap; }
+/* On a phone, the button shows the picture only. */
+@media (max-width: 480px) { .profilepill .pname { display: none; } }
+.profilegrid li { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.profiletile { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 12px; font: inherit; color: var(--ink); background: var(--card); border: 2px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); cursor: pointer; transition: translate 0.15s, box-shadow 0.15s; }
+.profiletile:hover { translate: 0 -3px; }
+.profiletile.current { border-color: var(--accent); }
+.profiletile .avatar { font-size: 2.6rem; line-height: 1.2; }
+.profiletile span { font-size: 0.8rem; color: var(--muted); }
+.profiletile em { font-style: normal; font-weight: 700; font-size: 0.85rem; color: var(--accent); }
+.pill.small { font-size: 0.8rem; padding: 4px 12px; }
+.avatargrid { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.avatarbtn { width: 46px; height: 46px; font-size: 1.5rem; background: var(--card); border: 2px solid var(--border); border-radius: 12px; cursor: pointer; }
+.avatarbtn.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--card)); }

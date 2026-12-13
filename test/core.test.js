@@ -11,6 +11,7 @@ import { encodeWav, decodeWav } from '../play/src/wav.js';
 import { analyzeFrame, WINDOW, FRAME_MS } from '../play/src/listen.js';
 import { newSpinner, cleanSpinner, loadSpinners, sectionAt, rotationFor, sectionPath, textColor, MAX_SECTIONS, MAX_LABEL } from '../play/src/spinner.js';
 import { EchoGame, loadEcho, MAX_NOTES } from '../play/src/echo.js';
+import { newProfiles, loadProfiles, addProfile, editProfile, removeProfile, currentProfile, saveKey, MAX_PROFILES, MAX_PROFILE_NAME, AVATARS } from '../play/src/profiles.js';
 import { buildRecap, learntLevels, recordRecap, recapStreak, dayBefore, RECAP_CARDS } from '../play/src/recap.js';
 
 function synth(freq, sampleRate, harmonics, n = 4096) {
@@ -552,4 +553,48 @@ test('echo: the players take turns to lead, and a long turn ends', () => {
   assert.deepEqual(loadEcho('x'), { swap: false, best: 0 });
   assert.deepEqual(loadEcho('{"swap":true,"best":7}'), { swap: true, best: 7 });
   assert.deepEqual(loadEcho('{"swap":1,"best":-2}'), { swap: false, best: 0 });
+});
+
+test('profiles: the first profile keeps the progress from before profiles', () => {
+  const store = newProfiles();
+  assert.equal(store.list.length, 1);
+  assert.equal(saveKey(store.current), 'piano-sight-reader.save');
+  const second = addProfile(store, '  Mia  ', AVATARS[2]);
+  assert.deepEqual(second, { id: 'p2', name: 'Mia', avatar: AVATARS[2] });
+  assert.equal(saveKey(second.id), 'piano-sight-reader.save.p2');
+  assert.equal(currentProfile(store).id, 'p1'); // a new profile does not change the current player
+});
+
+test('profiles: an id is not used again after a delete', () => {
+  const store = newProfiles();
+  const a = addProfile(store, 'A', AVATARS[1]);
+  store.current = a.id;
+  assert.equal(removeProfile(store, a.id), true);
+  assert.equal(store.current, 'p1'); // the current player moves to the first profile
+  assert.equal(removeProfile(store, 'p1'), false); // the last profile stays
+  assert.equal(addProfile(store, 'B', AVATARS[1]).id, 'p3');
+  const again = loadProfiles(JSON.stringify(store));
+  assert.deepEqual(again, store);
+  for (let i = 0; i < 10; i++) addProfile(store, '', '?');
+  assert.equal(store.list.length, MAX_PROFILES);
+  assert.equal(addProfile(store, 'x', AVATARS[0]), null);
+});
+
+test('profiles: damaged data gives safe profiles', () => {
+  assert.deepEqual(loadProfiles(null), newProfiles());
+  assert.deepEqual(loadProfiles('{bad'), newProfiles());
+  assert.deepEqual(loadProfiles('{"list":[]}'), newProfiles());
+  const store = loadProfiles(JSON.stringify({
+    current: 'p9',
+    next: 1,
+    list: [{ id: 'p4', name: 'x'.repeat(40), avatar: '💩' }, { id: 'p4', name: 'copy' }, { id: '../x', name: 'bad' }, null],
+  }));
+  assert.equal(store.list.length, 1);
+  assert.equal(store.list[0].name.length, MAX_PROFILE_NAME);
+  assert.equal(store.list[0].avatar, AVATARS[0]);
+  assert.equal(store.current, 'p4');
+  assert.equal(store.next, 5);
+  editProfile(store, 'p4', '   ', AVATARS[3]);
+  assert.equal(store.list[0].name.length, MAX_PROFILE_NAME); // an empty name keeps the old name
+  assert.equal(store.list[0].avatar, AVATARS[3]);
 });

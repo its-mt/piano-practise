@@ -19,8 +19,11 @@ import { renderSong } from './songstaff.js';
 import { buildRecap, recordRecap, recapStreak } from './recap.js';
 import { initSpinners, renderSpinnerList, leaveSpinner } from './spinnerui.js';
 import { SPINNERS_KEY, loadSpinners } from './spinner.js';
+import { createScene } from './scene.js';
 import { initEcho, startEcho, leaveEcho, echoNote } from './echoui.js';
 import { ECHO_KEY, loadEcho } from './echo.js';
+import { PROFILES_KEY, loadProfiles, saveKey, currentProfile } from './profiles.js';
+import { initProfiles, renderProfileList } from './profilesui.js';
 import {
   ACHIEVEMENTS,
   newSave,
@@ -35,10 +38,9 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'piano-sight-reader.settings';
-const SAVE_KEY = 'piano-sight-reader.save';
 const KEY_LOW = 36; // C2
 const KEY_HIGH = 84; // C6
-const SCREENS = ['home', 'levels', 'play', 'songs', 'song', 'settings', 'progress', 'spinners', 'spinner', 'spinneredit', 'echo'];
+const SCREENS = ['home', 'levels', 'play', 'songs', 'song', 'settings', 'progress', 'spinners', 'spinner', 'spinneredit', 'echo', 'profiles', 'profileedit'];
 const MIC_SCREENS = ['play', 'song', 'echo']; // the microphone is on only in these screens
 const MODE_NAMES = { key: 'Key', timing: 'Timing' };
 const PRAISE = ['Good job!', 'Great!', 'Super!', 'Well done!', 'Yes!', 'Perfect!', 'Brilliant!'];
@@ -58,7 +60,9 @@ const settings = {
   theme: ['light', 'dark', 'system'].includes(stored.theme) ? stored.theme : 'light',
   accent: ACCENTS.includes(stored.accent) ? stored.accent : 'green',
 };
-let save = loadSave(localStorage.getItem(SAVE_KEY));
+// Each player has a profile with their own progress. Settings and spinners are for all players.
+const profiles = loadProfiles(localStorage.getItem(PROFILES_KEY));
+let save = loadSave(localStorage.getItem(saveKey(profiles.current)));
 
 let screen = 'home';
 let streak = 0; // correct answers in sequence, in this visit
@@ -74,6 +78,11 @@ let pattern = null; // { times, timer } while the user plays a rhythm pattern
 let ignoreUntil = 0; // ignore keys until this time, after an incorrect pattern
 // The daily recap in progress, or null: { cards, index, firstTry, cardErrors }
 let recap = null;
+// The dinosaur scenes: one behind the cards and one behind the staff of a song.
+let scene = null;
+let songScene = null;
+// For tests: `?story=<name>` in the address selects one story of the scene.
+const forcedStory = new URLSearchParams(location.search).get('story');
 const recapCard = () => recap.cards[recap.index];
 
 // In a recap, each card has its own mode and level.
@@ -84,7 +93,7 @@ const desc = (lv = level()) => levelDesc(lv, settings.names);
 const scoresPitch = () => mode() === 'key' || !!level().pitch;
 const scoresLength = () => mode() === 'timing';
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD
-const persist = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+const persist = () => localStorage.setItem(saveKey(profiles.current), JSON.stringify(save));
 // The theme and the accent colour are CSS attributes of the <html> element.
 function applyAppearance() {
   const dark = settings.theme === 'dark' || (settings.theme === 'system' && darkQuery.matches);
@@ -111,11 +120,15 @@ function show(name) {
   if (name === 'levels') renderLevels();
   if (name === 'songs') renderSongs();
   if (name === 'spinners') renderSpinnerList();
+  if (name === 'profiles') renderProfileList();
   if (name === 'progress') renderProgress();
   scrollTo(0, 0);
 }
 
 function renderHome() {
+  const player = currentProfile(profiles);
+  $('profileAvatar').textContent = player.avatar;
+  $('profileName').textContent = player.name;
   for (const m of ['key', 'timing']) {
     const count = LEVELS[m].length;
     $(m + 'Progress').textContent = save.done[m]
@@ -182,6 +195,7 @@ for (const btn of document.querySelectorAll('.back')) {
   btn.addEventListener('click', () => show(recap ? 'home' : btn.dataset.to));
 }
 $('toSettings').addEventListener('click', () => show('settings'));
+$('toProfiles').addEventListener('click', () => show('profiles'));
 $('toProgress').addEventListener('click', () => show('progress'));
 $('levelGrid').addEventListener('click', (e) => {
   const tile = e.target.closest('.leveltile');
@@ -201,6 +215,7 @@ async function enterLevel(n) {
 // Go into the daily recap. This also starts the microphone.
 async function enterRecap() {
   recap = { cards: buildRecap(save), index: -1, firstTry: 0, cardErrors: 0 };
+  showScene();
   points = 0;
   levelErrors = 0;
   show('play');
@@ -222,6 +237,7 @@ async function enterEcho() {
 // Leave the play screen. This also stops the microphone.
 function leavePlay() {
   recap = null;
+  scene?.stop();
   stopMic();
   clearTimeout(stateTimer);
   stopMetronome();
@@ -326,8 +342,17 @@ function renderPlay() {
   setMetronome(scoresLength() ? level().bpm : 0);
 }
 
+function showScene() {
+  $('stage').classList.add('withscene');
+  $('sceneBg').hidden = false;
+  scene ??= createScene($('sceneBg'));
+  scene.reset(forcedStory);
+  scene.start();
+}
+
 // Start the current level: new card, no points.
 function startLevel() {
+  showScene();
   clearTimeout(stateTimer);
   points = 0;
   levelErrors = 0;
@@ -358,6 +383,7 @@ function succeed(text, answer) {
   restartAnimation($('praise'), 'show');
   restartAnimation($('streakChip'), 'bump');
   confetti($('confetti'), { count: 16, ...cardCenter(), power: 7 });
+  scene?.correct();
 
   let pause = scoresLength() ? 1300 : 900;
   if (recap) {
@@ -381,6 +407,7 @@ function succeed(text, answer) {
       );
     }
     confetti($('confetti'), { count: 180, power: 16 });
+    scene?.celebrate();
     pause = 2800;
   }
   if (settings.autoFlip) {
@@ -406,6 +433,7 @@ function finishRecap(text) {
     `${first} of ${total} cards correct at the first try.` + (days > 1 ? ` ${days} days in a row!` : ''),
   );
   confetti($('confetti'), { count: 180, power: 16 });
+  scene?.celebrate();
   setFeedback(text, 'correct');
   stateTimer = setTimeout(() => show('home'), 3600);
   afterAnswer();
@@ -451,6 +479,7 @@ function fail(text, answer) {
     levelErrors++;
   }
   setCardState('wrong');
+  scene?.wrong();
   restartAnimation(card, 'shake');
   setFeedback(text, 'wrong');
   stateTimer = setTimeout(() => setCardState('idle'), 600);
@@ -634,7 +663,7 @@ function stopMetronome() {
 // ---------- Songs ----------
 // The player plays the melody note by note. The app waits for each correct
 // note: it does not score the rhythm. Each correct note moves the dinosaur
-// away from the volcano. Each incorrect note lets the lava come nearer.
+// away from the lava. Each incorrect note lets the lava come nearer.
 
 const LAVA_STEP_BACK = 0.34; // part of the gap that one incorrect note removes
 const LAVA_STEP_AWAY = 0.17; // part of the gap that one correct note gives back
@@ -688,10 +717,14 @@ function startSong() {
   $('songFeedback').className = 'feedback';
   songLayout = renderSong($('songStaff'), song);
   $('songStaff').style.width = songLayout.width + 'px'; // 1 unit of the viewBox = 1 pixel
+  songScene ??= createScene($('songSceneBg'));
+  songScene.reset(forcedStory);
+  songScene.start();
   updateSong();
 }
 
 function leaveSong() {
+  songScene?.stop();
   stopMic();
   clearTimeout(songTimer);
   hideOverlay();
@@ -711,10 +744,8 @@ function updateSong() {
   const x = songLayout.xs[Math.min(songIndex, total - 1)];
   const shift = Math.max(0, Math.min(songLayout.width - visible, x - visible * 0.33));
   $('songStaff').style.translate = `${-shift}px 0`;
-  // The dinosaur moves from 14% to 86% of the scene. The lava follows.
-  const dino = 14 + (72 * songIndex) / total;
-  $('dino').style.left = dino + '%';
-  $('lava').style.width = Math.max(0, dino - 4 - 9 * lavaGap) + '%';
+  // The scene shows the gap: no danger with a full gap, and the lava covers the dinosaur with no gap.
+  songScene.set(lavaGap <= 0.01 ? 1.05 : 0.8 * (1 - lavaGap));
 }
 
 function songNote(midi) {
@@ -725,7 +756,7 @@ function songNote(midi) {
     songIndex++;
     lavaGap = Math.min(1, lavaGap + LAVA_STEP_AWAY);
     feedback.textContent = '\u00a0';
-    restartAnimation($('dino'), 'hop');
+    songScene.correct(0);
     if (songIndex === song.notes.length) winSong();
   } else {
     songErrors++;
@@ -735,8 +766,7 @@ function songNote(midi) {
     const g = $('songStaff').querySelector(`.snote[data-i="${songIndex}"]`);
     g.classList.add('wrong');
     setTimeout(() => g.classList.remove('wrong'), 500);
-    $('dino').classList.remove('hop');
-    restartAnimation($('dino'), 'scared');
+    songScene.wrong(0);
     if (lavaGap <= 0.01) loseSong();
   }
   updateSong();
@@ -751,12 +781,13 @@ function winSong() {
   persist();
   showOverlay(`🦖 Escaped! ${starText(stars)}`, songErrors ? `${songErrors} incorrect ${songErrors === 1 ? 'note' : 'notes'}` : 'No incorrect notes!');
   confetti($('confetti'), { count: 200, power: 16 });
+  songScene.celebrate();
   songTimer = setTimeout(() => show('songs'), 3600);
 }
 
 function loseSong() {
   songBusy = true;
-  showOverlay('🌋 The lava got the dinosaur!', 'Start again from the first note.');
+  showOverlay(songScene.loseText, 'Start again from the first note.');
   songTimer = setTimeout(startSong, 2600);
 }
 
@@ -1058,7 +1089,8 @@ $('showKeyboard').addEventListener('input', (e) => {
   saveSettings();
 });
 $('resetProgress').addEventListener('click', () => {
-  if (!confirm('Erase all levels, stats and achievements? You cannot undo this.')) return;
+  const who = currentProfile(profiles).name;
+  if (!confirm(`Erase all levels, stats and achievements of ${who}? You cannot undo this.`)) return;
   save = newSave();
   persist();
   streak = 0;
@@ -1066,6 +1098,15 @@ $('resetProgress').addEventListener('click', () => {
 });
 
 initSpinners(show);
+initProfiles({
+  show,
+  store: profiles,
+  // The current player or the list of players changed: read the progress again.
+  onChange() {
+    save = loadSave(localStorage.getItem(saveKey(profiles.current)));
+    streak = 0;
+  },
+});
 initEcho();
 applySensitivity();
 buildKeyboard();
