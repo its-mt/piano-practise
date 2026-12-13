@@ -469,3 +469,7 @@ button.pile.ready:focus-visible { outline: 3px solid var(--accent); outline-offs
 .avatargrid { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .avatarbtn { width: 46px; height: 46px; font-size: 1.5rem; background: var(--card); border: 2px solid var(--border); border-radius: 12px; cursor: pointer; }
 .avatarbtn.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
+
+/* Buttons of the level-complete popup */
+.overlaybtns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
+.overlaybtns .pill { font-size: 1.05rem; padding: 10px 22px; }

@@ -81,6 +81,10 @@ let recap = null;
 // The dinosaur scenes: one behind the cards and one behind the staff of a song.
 let scene = null;
 let songScene = null;
+// On the flashcards, the hero of the scene only moves forward. There is no way to lose.
+// The hero starts at this danger and arrives at 0 when the level is complete.
+const SCENE_START = 0.6;
+let reached = 0; // the largest part of the level that the player completed, 0 to 1
 // For tests: `?story=<name>` in the address selects one story of the scene.
 const forcedStory = new URLSearchParams(location.search).get('story');
 const recapCard = () => recap.cards[recap.index];
@@ -346,12 +350,14 @@ function showScene() {
   $('stage').classList.add('withscene');
   $('sceneBg').hidden = false;
   scene ??= createScene($('sceneBg'));
-  scene.reset(forcedStory);
+  reached = 0;
+  scene.reset(forcedStory, SCENE_START);
   scene.start();
 }
 
 // Start the current level: new card, no points.
 function startLevel() {
+  hideOverlay();
   showScene();
   clearTimeout(stateTimer);
   points = 0;
@@ -383,46 +389,62 @@ function succeed(text, answer) {
   restartAnimation($('praise'), 'show');
   restartAnimation($('streakChip'), 'bump');
   confetti($('confetti'), { count: 16, ...cardCenter(), power: 7 });
-  scene?.correct();
 
   let pause = scoresLength() ? 1300 : 900;
   if (recap) {
     if (recap.cardErrors === 0) recap.firstTry++;
-    if (recap.index === recap.cards.length - 1) {
-      finishRecap(text);
-      return;
-    }
   } else points++;
+  moveScene();
+  if (recap && recap.index === recap.cards.length - 1) {
+    finishRecap(text);
+    return;
+  }
   if (points >= GOAL) {
-    const perfect = levelErrors === 0;
-    const { finishedAll } = completeLevel(save, mode(), perfect);
-    points = 0;
-    levelErrors = 0;
-    if (finishedAll) {
-      showOverlay('🏆 You did it!', `You completed all ${MODE_NAMES[mode()]} levels.`);
-    } else {
-      showOverlay(
-        perfect ? '🌟 Perfect level!' : '🎉 Level up!',
-        `Level ${levelNo()}: ${desc()}`,
-      );
-    }
-    confetti($('confetti'), { count: 180, power: 16 });
-    scene?.celebrate();
-    pause = 2800;
+    finishLevel(text);
+    return;
   }
   if (settings.autoFlip) {
     setFeedback(text, 'correct');
     stateTimer = setTimeout(flipToNext, pause);
   } else {
-    // The card stays until the player clicks the pile. A level overlay closes after its pause.
+    // The card stays until the player clicks the pile.
     setFeedback(`${text}. Click the pile for the next card.`, 'correct');
-    stateTimer = setTimeout(hideOverlay, pause);
     setWaiting(true);
   }
   afterAnswer();
 }
 
-// The last card of the recap is correct. Show the result, then go to the home screen.
+// Move the hero of the scene forward. A wrong answer never moves the hero back.
+function moveScene() {
+  const done = recap ? (recap.index + 1) / recap.cards.length : points / GOAL;
+  reached = Math.max(reached, Math.min(1, done));
+  scene?.correct(0);
+  scene?.set(SCENE_START * (1 - reached));
+}
+
+// The level is complete. The popup stays until the player selects the next level or leaves.
+function finishLevel(text) {
+  const perfect = levelErrors === 0;
+  const doneNo = levelNo();
+  const { finishedAll } = completeLevel(save, mode(), perfect);
+  const leave = () => show('levels');
+  const title = perfect ? '🌟 Perfect level!' : '🎉 Well done!';
+  if (finishedAll) {
+    showOverlay('🏆 You did it!', `You completed all ${MODE_NAMES[mode()]} levels.`, [['Done', leave]]);
+  } else {
+    showOverlay(title, `You completed level ${doneNo}. Next is level ${levelNo()}: ${desc()}`, [
+      ['Next level ›', startLevel],
+      ['Leave', leave],
+    ]);
+  }
+  confetti($('confetti'), { count: 180, power: 16 });
+  scene?.celebrate();
+  setFeedback(text, 'correct');
+  afterAnswer();
+  stopMetronome(); // no ticks while the popup shows
+}
+
+// The last card of the recap is correct. The popup stays until the player leaves.
 function finishRecap(text) {
   const total = recap.cards.length;
   const first = recap.firstTry;
@@ -431,12 +453,13 @@ function finishRecap(text) {
   showOverlay(
     first === total ? '🌟 Perfect recap!' : '🎉 Recap complete!',
     `${first} of ${total} cards correct at the first try.` + (days > 1 ? ` ${days} days in a row!` : ''),
+    [['Done', () => show('home')]],
   );
   confetti($('confetti'), { count: 180, power: 16 });
   scene?.celebrate();
   setFeedback(text, 'correct');
-  stateTimer = setTimeout(() => show('home'), 3600);
   afterAnswer();
+  stopMetronome();
 }
 
 // Remove the current card, then deal the next card.
@@ -479,7 +502,7 @@ function fail(text, answer) {
     levelErrors++;
   }
   setCardState('wrong');
-  scene?.wrong();
+  scene?.wrong(0); // a reaction only: the danger does not come nearer
   restartAnimation(card, 'shake');
   setFeedback(text, 'wrong');
   stateTimer = setTimeout(() => setCardState('idle'), 600);
@@ -793,14 +816,29 @@ function loseSong() {
 
 // ---------- Overlay and toast ----------
 
-function showOverlay(title, text) {
+/**
+ * @param {Array<[string, Function]>} [actions] buttons: label and function. The first button is the main one.
+ *   Without actions, the code that shows the overlay also closes it.
+ */
+function showOverlay(title, text, actions = []) {
   $('overlayTitle').textContent = title;
   $('overlayText').textContent = text;
+  const buttons = actions.map(([label, run], i) => {
+    const btn = document.createElement('button');
+    btn.className = i === 0 ? 'pill primary' : 'pill';
+    btn.textContent = label;
+    btn.addEventListener('click', run);
+    return btn;
+  });
+  $('overlayBtns').replaceChildren(...buttons);
+  $('overlayBtns').hidden = !buttons.length;
   $('overlay').hidden = false;
+  buttons[0]?.focus();
 }
 
 function hideOverlay() {
   $('overlay').hidden = true;
+  $('overlayBtns').replaceChildren();
 }
 
 let toastTimer = null;

@@ -671,12 +671,15 @@ export function createScene(container) {
     get loseText() {
       return story.lose;
     },
-    /** Start again. Without `name`, the scene selects a story at random, not the same as before. */
-    reset(name) {
+    /**
+     * Start again. Without `name`, the scene selects a story at random, not the same as before.
+     * `from` is the danger at the start.
+     */
+    reset(name, from = START_DANGER) {
       const others = THEMES.filter((t) => t !== theme);
       theme = THEMES.includes(name) ? name : others[Math.floor(Math.random() * others.length)];
       story = STORIES[theme];
-      danger = shown = START_DANGER;
+      danger = shown = Math.max(0, Math.min(MAX_DANGER, from));
       scared = happy = jumps = jumpT = shake = growth = 0;
       applyStory();
       still();
