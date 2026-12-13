@@ -28,7 +28,7 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 
 // ---------- The palette ----------
 // One character is one colour. '.' is transparent.
-export const DAY = {
+const DAY = {
   k: '#1b1b2f', w: '#fcfcfc', e: '#a8b0b8', E: '#5a6070',
   G: '#4cb848', g: '#1f7a3a', l: '#b8e86c', y: '#fce060',
   o: '#f8a020', r: '#e84818', R: '#a02020', m: '#f09090',
@@ -37,7 +37,7 @@ export const DAY = {
   p: '#c070d0', P: '#703090', h: '#8cd07c', H: '#48a058',
 };
 // The night: the same keys with dark values. The hot colours stay bright.
-export const NIGHT = {
+const NIGHT = {
   k: '#0c0c1c', w: '#d8dcf0', e: '#7880a0', E: '#3c4260',
   G: '#2c8c58', g: '#145040', l: '#78b878', y: '#fce060',
   o: '#f08828', r: '#d03c20', R: '#701c28', m: '#c07080',
@@ -48,7 +48,7 @@ export const NIGHT = {
 
 // ---------- The sprites ----------
 // Each sprite looks to the right. Short rows are permitted.
-export const ART = {
+const ART = {
   runner: [
     '..............kkkkkkkk',
     '.............kGGGGGGGGk',
@@ -463,7 +463,7 @@ function makeCanvas(width, height) {
 }
 
 /** Draw the rows of a sprite on a new canvas with the colours of `pal`. */
-export function bake(rows, pal, swap = {}) {
+function bake(rows, pal, swap = {}) {
   const c = makeCanvas(Math.max(...rows.map((r) => r.length)), rows.length);
   const ctx = c.getContext('2d');
   rows.forEach((row, y) => {
