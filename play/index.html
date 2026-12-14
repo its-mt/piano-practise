@@ -241,6 +241,41 @@
       </div>
     </section>
 
+    <!-- Calibration of the microphone for this room and this piano -->
+    <section id="screen-calibrate" class="screen" hidden>
+      <header class="top">
+        <button class="pill back" data-to="settings">‹ Settings</button>
+        <h2>Calibration</h2>
+        <button id="calRestart" class="pill">Start again</button>
+      </header>
+      <div class="progress"><div id="calBar"></div></div>
+      <div class="panel calpanel" aria-live="polite">
+        <small id="calStep"></small>
+        <div id="calPrompt" class="calprompt"></div>
+        <p id="calNote"></p>
+        <div class="calbtns">
+          <button id="calSkipTune" class="pill" hidden>Skip the tuning steps</button>
+          <button id="calDone" class="pill primary" hidden>Done</button>
+        </div>
+      </div>
+      <p class="hint">Put the device where it stays during practice. The calibration is for this device, this room and this piano. Do it again if one of them changes.</p>
+    </section>
+
+    <!-- Debug: the spectrogram of the microphone -->
+    <section id="screen-spectrum" class="screen" hidden>
+      <header class="top">
+        <button class="pill back" data-to="settings">‹ Settings</button>
+        <h2>Spectrogram</h2>
+        <button id="specPause" class="pill">Pause</button>
+      </header>
+      <div class="specwrap">
+        <canvas id="specKeys" width="34" height="384"></canvas>
+        <canvas id="specCanvas" width="640" height="384" role="img" aria-label="Spectrogram of the microphone sound"></canvas>
+      </div>
+      <p id="specPeaks" class="feedback">Loudest pitches: –</p>
+      <p class="hint">Time goes from left to right. Low notes are at the bottom, and each red line is a C. A brighter point is a louder sound. The blue mark is the note that the app detects. One piano note also shows lines above it: these are its overtones.</p>
+    </section>
+
     <!-- Players: the list of profiles -->
     <section id="screen-profiles" class="screen" hidden>
       <header class="top">
@@ -374,6 +409,13 @@
           <span><b>Microphone sensitivity</b><small>Increase it if the app does not hear the piano.</small></span>
           <input type="range" id="sensitivity" min="1" max="10" step="1">
         </label>
+        <div class="row">
+          <span><b>Calibration</b><small id="calibrationState"></small></span>
+          <span class="rowbtns">
+            <button id="resetCalibration" class="pill danger" hidden>Reset</button>
+            <button id="toCalibrate" class="pill">Calibrate</button>
+          </span>
+        </div>
         <label class="row">
           <span><b>Accept any octave</b><small>A C is correct in each octave.</small></span>
           <input type="checkbox" id="anyOctave">
@@ -390,6 +432,10 @@
           <span><b>Debug recording</b><small>Show a button that saves the last 30 seconds of microphone sound as a file.</small></span>
           <input type="checkbox" id="debugRecording">
         </label>
+        <div class="row">
+          <span><b>Spectrogram</b><small>A live picture of the sound that the microphone hears, for each piano key.</small></span>
+          <button id="toSpectrum" class="pill">Open</button>
+        </div>
       </div>
       <div class="panel">
         <div class="row">

@@ -138,7 +138,7 @@ button { cursor: pointer; }
   50% { scale: 1.25; }
 }
 .progress { height: 10px; background: var(--track); border-radius: 5px; overflow: hidden; }
-#progressFill { height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, var(--a), var(--a-light)); transition: width 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); }
+#progressFill, #calBar { height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, var(--a), var(--a-light)); transition: width 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); }
 .hint { color: var(--muted); text-align: center; margin: 12px 0 0; font-size: 0.92rem; }
 
 .stage {
@@ -524,3 +524,17 @@ button.pile.ready:focus-visible { outline: 3px solid var(--accent); outline-offs
 
 /* A button in a settings row keeps its width. */
 .row > .pill { flex: none; white-space: nowrap; }
+
+/* Spectrogram (debug) */
+.specwrap { display: flex; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); background: #08061a; }
+.specwrap canvas { display: block; height: 384px; image-rendering: pixelated; }
+#specKeys { width: 34px; flex: none; }
+#specCanvas { flex: 1; min-width: 0; width: 100%; }
+
+/* Calibration */
+.rowbtns { display: flex; gap: 8px; flex: none; }
+.calpanel { text-align: center; padding: 26px 18px; margin-top: 16px; }
+.calpanel small { color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.calprompt { font-size: 1.9rem; font-weight: 800; margin: 10px 0 6px; }
+.calpanel p { color: var(--muted); margin: 0; min-height: 3em; }
+.calbtns { display: flex; justify-content: center; gap: 10px; }

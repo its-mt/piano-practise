@@ -1,6 +1,8 @@
 import { storeState } from './boot.js'; // keep this import first: it makes the stored data ready
 import { SCHEMA, exportBackup, importBackup } from './store.js';
-import { analyzeFrame, floorForSensitivity, WINDOW, FRAME_MS } from './listen.js';
+import { analyzeFrame, WINDOW, FRAME_MS } from './listen.js';
+import { detectPitch, rms } from './pitch.js';
+import { CALIBRATION_KEY, TUNE_NOTES, Calibrator, loadCalibration, effectiveFloor, tuningText } from './calibration.js';
 import { encodeWav } from './wav.js';
 import {
   midiName,
@@ -26,6 +28,7 @@ import { initEcho, startEcho, leaveEcho, echoNote } from './echoui.js';
 import { ECHO_KEY, loadEcho } from './echo.js';
 import { PROFILES_KEY, loadProfiles, saveKey, currentProfile } from './profiles.js';
 import { initProfiles, renderProfileList } from './profilesui.js';
+import { SPEC_FFT, createSpectrogram, peakNotes, noteName } from './spectrum.js';
 import { initPractice, renderPractice, practiceSummary } from './practiceui.js';
 import {
   ACHIEVEMENTS,
@@ -43,8 +46,8 @@ const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'piano-sight-reader.settings';
 const KEY_LOW = 36; // C2
 const KEY_HIGH = 84; // C6
-const SCREENS = ['home', 'levels', 'play', 'songs', 'song', 'settings', 'progress', 'spinners', 'spinner', 'spinneredit', 'echo', 'profiles', 'profileedit', 'practice'];
-const MIC_SCREENS = ['play', 'song', 'echo']; // the microphone is on only in these screens
+const SCREENS = ['home', 'levels', 'play', 'songs', 'song', 'settings', 'progress', 'spinners', 'spinner', 'spinneredit', 'echo', 'profiles', 'profileedit', 'practice', 'spectrum', 'calibrate'];
+const MIC_SCREENS = ['play', 'song', 'echo', 'spectrum', 'calibrate']; // the microphone is on only in these screens
 const MODE_NAMES = { key: 'Key', timing: 'Timing' };
 const PRAISE = ['Good job!', 'Great!', 'Super!', 'Well done!', 'Yes!', 'Perfect!', 'Brilliant!'];
 
@@ -125,6 +128,9 @@ function show(name) {
     stopMic();
     leaveEcho();
   }
+  if (screen === 'spectrum' && name !== 'spectrum') stopMic();
+  if (screen === 'calibrate' && name !== 'calibrate') stopMic();
+  if (name === 'settings') renderCalibration();
   if (screen === 'spinner' && name !== 'spinner' && name !== 'spinneredit') leaveSpinner();
   screen = name;
   for (const s of SCREENS) $('screen-' + s).hidden = s !== name;
@@ -246,6 +252,41 @@ async function enterEcho() {
   startEcho();
   await startMic();
 }
+
+// ---------- Spectrogram (debug) ----------
+
+let spectro = null;
+let specPaused = false;
+let specLast = 0;
+
+// Go into the spectrogram screen. This also starts the microphone.
+async function enterSpectrum() {
+  show('spectrum');
+  mountMicPanel('spectrum');
+  spectro ??= createSpectrogram($('specCanvas'), $('specKeys'));
+  specPaused = false;
+  $('specPause').textContent = 'Pause';
+  requestAnimationFrame(spectrumFrame);
+  await startMic();
+}
+
+function spectrumFrame(now) {
+  if (screen !== 'spectrum') return;
+  requestAnimationFrame(spectrumFrame);
+  if (!audio || specPaused || now - specLast < FRAME_MS) return;
+  specLast = now;
+  audio.spec.getFloatFrequencyData(audio.specBuf);
+  const rate = audio.ctx.sampleRate;
+  spectro.column(audio.specBuf, rate, tracker.holding ? tracker.heldMidi : null);
+  const peaks = peakNotes(audio.specBuf, rate);
+  $('specPeaks').textContent = 'Loudest pitches: ' + (peaks.map((p) => noteName(p.midi)).join('  ') || '–');
+}
+
+$('toSpectrum').addEventListener('click', enterSpectrum);
+$('specPause').addEventListener('click', () => {
+  specPaused = !specPaused;
+  $('specPause').textContent = specPaused ? 'Continue' : 'Pause';
+});
 
 // Leave the play screen. This also stops the microphone.
 function leavePlay() {
@@ -923,9 +964,12 @@ function renderProgress() {
 let audio = null; // { ctx, stream, timer }
 let micStarting = false;
 const tracker = new NoteTracker();
+// The calibration of this device, or null: the loudness threshold and the tuning of the piano.
+let calibration = loadCalibration(localStorage.getItem(CALIBRATION_KEY));
+let calibrator = null; // the calibration in progress
 
 function applySensitivity() {
-  tracker.rmsFloor = floorForSensitivity(settings.sensitivity);
+  tracker.rmsFloor = effectiveFloor(calibration, settings.sensitivity);
 }
 
 // Debug recording: the last 30 seconds of the sound that the analysis gets.
@@ -993,21 +1037,30 @@ async function startMic() {
       f.frequency.value = 1800;
       return f;
     });
-    ctx.createMediaStreamSource(stream).connect(lowpass[0]).connect(lowpass[1]).connect(analyser);
+    const source = ctx.createMediaStreamSource(stream);
+    source.connect(lowpass[0]).connect(lowpass[1]).connect(analyser);
+    // The spectrogram gets the sound before the filters, with a longer window.
+    const spec = ctx.createAnalyser();
+    spec.fftSize = SPEC_FFT;
+    spec.smoothingTimeConstant = 0;
+    source.connect(spec);
     if (settings.debugRecording) {
       startClip(ctx, lowpass[1]);
       $('saveClip').hidden = false;
     }
     const buf = new Float32Array(analyser.fftSize);
     const timer = setInterval(() => micFrame(analyser, buf, ctx.sampleRate), FRAME_MS);
-    audio = { ctx, stream, timer };
+    audio = { ctx, stream, timer, spec, specBuf: new Float32Array(spec.frequencyBinCount) };
     setMicStatus('on', 'Listening');
   } catch (e) {
     stream?.getTracks().forEach((t) => t.stop());
     setMicStatus('err', 'Microphone off');
-    $('micError').textContent = `The microphone did not start: ${e.message}. You can use the keyboard below.`;
+    // The calibration and the spectrogram need a real microphone.
+    const needsMic = screen === 'calibrate' || screen === 'spectrum';
+    $('micError').textContent = `The microphone did not start: ${e.message}. ` +
+      (needsMic ? 'This screen needs the microphone.' : 'You can use the keyboard below.');
     $('micError').hidden = false;
-    $('keyboard').removeAttribute('hidden');
+    if (!needsMic) $('keyboard').removeAttribute('hidden');
   }
   micStarting = false;
   // The user left the screen while the microphone started.
@@ -1016,7 +1069,11 @@ async function startMic() {
 
 function micFrame(analyser, buf, sampleRate) {
   analyser.getFloatTimeDomainData(buf);
-  const { level: lv, events } = analyzeFrame(buf, sampleRate, tracker, performance.now());
+  if (screen === 'calibrate') {
+    calibrationFrame(buf, sampleRate);
+    return;
+  }
+  const { level: lv, events } = analyzeFrame(buf, sampleRate, tracker, performance.now(), calibration?.cents ?? 0);
   $('level').style.width = Math.min(100, lv * 800) + '%';
   for (const ev of events) {
     if (ev.type === 'on') handleOn(ev.midi, ev.time);
@@ -1038,6 +1095,99 @@ function stopMic() {
   $('level').style.width = '0';
   setMicStatus('', 'Microphone off');
 }
+
+// ---------- Calibration ----------
+
+const CAL_PROMPTS = {
+  silence: ['🤫 Stay silent', 'The app listens to the room for 2 seconds.'],
+  soft: ['🎹 Play middle C softly', 'Play one key, as soft as you play in a lesson. Then let go.'],
+  loud: ['🎹 Play middle C loudly', 'Play one key, as loud as you play in a lesson. Then let go.'],
+};
+
+// Go into the calibration screen. This also starts the microphone.
+async function enterCalibrate() {
+  show('calibrate');
+  mountMicPanel('calibrate');
+  $('keyboard').setAttribute('hidden', ''); // the on-screen keyboard cannot calibrate a microphone
+  restartCalibration();
+  await startMic();
+}
+
+function restartCalibration() {
+  calibrator = new Calibrator();
+  renderCalibrator();
+}
+
+// One frame of microphone sound for the calibration in progress.
+function calibrationFrame(buf, sampleRate) {
+  const level = rms(buf);
+  $('level').style.width = Math.min(100, level * 800) + '%';
+  if (!calibrator || calibrator.phase === 'done') return;
+  const pitch = detectPitch(buf, sampleRate);
+  const before = `${calibrator.phase} ${calibrator.tuneIndex} ${calibrator.message}`;
+  calibrator.feed({ time: performance.now(), level, freq: pitch?.freq ?? null });
+  if (calibrator.phase === 'done') {
+    calibration = calibrator.result(today());
+    localStorage.setItem(CALIBRATION_KEY, JSON.stringify(calibration));
+    applySensitivity();
+    confetti($('confetti'), { count: 60, power: 12 });
+  }
+  if (before !== `${calibrator.phase} ${calibrator.tuneIndex} ${calibrator.message}`) renderCalibrator();
+}
+
+function renderCalibrator() {
+  const c = calibrator;
+  const done = c.phase === 'done';
+  $('calStep').textContent = done ? 'Complete' : `Step ${c.step} of ${c.steps}`;
+  $('calBar').style.width = (100 * (done ? c.steps : c.step - 1)) / c.steps + '%';
+  $('calSkipTune').hidden = c.phase !== 'tune';
+  $('calDone').hidden = !done;
+  if (done) {
+    $('calPrompt').textContent = '✅ Calibration saved';
+    $('calNote').textContent = calibrationText();
+    return;
+  }
+  const [prompt, note] =
+    c.phase === 'tune'
+      ? [`🎹 Play ${TUNE_NOTES[c.tuneIndex]}`, 'Hold the key for one second. Then let go. Each C on the piano is correct.']
+      : CAL_PROMPTS[c.phase];
+  $('calPrompt').textContent = prompt;
+  $('calNote').textContent = c.message || note;
+}
+
+function calibrationText() {
+  if (!calibration) return 'Not calibrated. The app uses the standard values.';
+  const room = calibration.noisy
+    ? 'The room is loud: the app can miss soft notes.'
+    : 'The room is quiet enough.';
+  return `The piano is ${tuningText(calibration.cents)}. ${room}`;
+}
+
+// The calibration row in Settings.
+function renderCalibration() {
+  $('calibrationState').textContent = calibration
+    ? `Calibrated on ${calibration.day}. ${calibrationText()}`
+    : 'Measure the room and the tuning of your piano. It takes 30 seconds.';
+  $('resetCalibration').hidden = !calibration;
+}
+
+$('toCalibrate').addEventListener('click', enterCalibrate);
+$('calRestart').addEventListener('click', restartCalibration);
+$('calSkipTune').addEventListener('click', () => {
+  calibrator.skipTuning();
+  calibration = calibrator.result(today());
+  localStorage.setItem(CALIBRATION_KEY, JSON.stringify(calibration));
+  applySensitivity();
+  renderCalibrator();
+});
+$('calDone').addEventListener('click', () => show('settings'));
+$('resetCalibration').addEventListener('click', () => {
+  if (!confirm('Remove the calibration of this device? The app then uses the standard values.')) return;
+  calibration = null;
+  localStorage.removeItem(CALIBRATION_KEY);
+  applySensitivity();
+  renderCalibration();
+});
 
 // ---------- On-screen keyboard ----------
 

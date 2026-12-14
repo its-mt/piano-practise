@@ -15,9 +15,10 @@ const MIDI_HIGH = 96; // C7
  * @param {number} sampleRate
  * @param {import('./tracker.js').NoteTracker} tracker
  * @param {number} time time of the frame in milliseconds
+ * @param {number} [cents] the tuning of the piano from a calibration: how far it is above (+) or below (-) the standard pitch
  * @returns {{level: number, midi: number|null, clarity: number|null, events: object[]}}
  */
-export function analyzeFrame(buf, sampleRate, tracker, time) {
+export function analyzeFrame(buf, sampleRate, tracker, time, cents = 0) {
   const level = rms(buf);
   let midi = null;
   let clarity = null;
@@ -28,7 +29,7 @@ export function analyzeFrame(buf, sampleRate, tracker, time) {
     const res = detectPitch(buf, sampleRate, holding ? { minClarity: 0.6 } : undefined);
     if (res) {
       clarity = res.clarity;
-      const m = freqToMidi(res.freq);
+      const m = freqToMidi(res.freq / Math.pow(2, cents / 1200));
       if (m >= MIDI_LOW && m <= MIDI_HIGH) midi = m;
     }
   }

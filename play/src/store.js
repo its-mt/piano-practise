@@ -13,6 +13,9 @@ export const PREFIX = 'piano-sight-reader.';
 export const META_KEY = PREFIX + 'meta';
 const BACKUP_PREFIX = PREFIX + 'backup.'; // a copy of the data before a migration or a restore
 const DAMAGED_PREFIX = PREFIX + 'damaged.'; // a copy of a value that is not correct JSON
+// Data for this device only, such as the microphone calibration. It is not in a backup file,
+// and a restore does not change it.
+const DEVICE_KEYS = [PREFIX + 'calibration'];
 
 /**
  * One function for each change of the schema. MIGRATIONS[0] changes schema 1 to schema 2.
@@ -22,7 +25,7 @@ const DAMAGED_PREFIX = PREFIX + 'damaged.'; // a copy of a value that is not cor
 export const MIGRATIONS = [];
 export const SCHEMA = MIGRATIONS.length + 1;
 
-const isInternal = (key) => key === META_KEY || key.startsWith(BACKUP_PREFIX) || key.startsWith(DAMAGED_PREFIX);
+const isInternal = (key) => key === META_KEY || DEVICE_KEYS.includes(key) || key.startsWith(BACKUP_PREFIX) || key.startsWith(DAMAGED_PREFIX);
 
 function allKeys(storage) {
   const keys = [];

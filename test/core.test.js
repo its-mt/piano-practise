@@ -14,6 +14,9 @@ import { EchoGame, loadEcho, MAX_NOTES } from '../play/src/echo.js';
 import { newProfiles, loadProfiles, addProfile, editProfile, removeProfile, currentProfile, saveKey, MAX_PROFILES, MAX_PROFILE_NAME, AVATARS } from '../play/src/profiles.js';
 import { newPractice, loadPractice, practiceKey, weekStart, addDays, dayName, getWeek, setStartDay, addPiece, removePiece, toggleFocus, addItem, buildSchedule, weekProgress, MAX_TITLE } from '../play/src/practice.js';
 import { PREFIX, META_KEY, SCHEMA, MIGRATIONS, snapshot, prepareStore, exportBackup, importBackup } from '../play/src/store.js';
+import { SPEC_FFT, SPEC_LOW, SPEC_HIGH, rowBins, levelColour, peakNotes, noteName } from '../play/src/spectrum.js';
+import { Calibrator, computeFloor, centsOff, effectiveFloor, loadCalibration, tuningText, SILENCE_MS } from '../play/src/calibration.js';
+import { floorForSensitivity } from '../play/src/listen.js';
 import { buildRecap, learntLevels, recordRecap, recapStreak, dayBefore, RECAP_CARDS } from '../play/src/recap.js';
 
 function synth(freq, sampleRate, harmonics, n = 4096) {
@@ -814,4 +817,137 @@ test('store: damaged data gets a copy, and a backup file restores all data', () 
   assert.deepEqual(snapshot(mixed), { [PREFIX + 'echo']: '{"best":4}' });
   assert.equal(mixed.getItem('evil'), null);
   assert.equal(MIGRATIONS.length + 1, SCHEMA);
+});
+
+test('spectrum: each key has its own rows, and the loudest pitches of a chord are found', () => {
+  const rate = 48000;
+  const bins = rowBins(rate);
+  const keys = SPEC_HIGH - SPEC_LOW + 1;
+  assert.equal(bins.length, keys * 6);
+  // The rows go from high to low. The rows of A4 (440 Hz) are near bin 440 / (48000 / 16384).
+  assert.ok(bins[0] > bins[bins.length - 1]);
+  const a4 = (SPEC_HIGH - 69) * 6 + 3;
+  assert.ok(Math.abs(bins[a4] - (440 * SPEC_FFT) / rate) < 2.5);
+  // Two adjacent low keys are in different bins, so the picture shows them apart.
+  const c2 = (SPEC_HIGH - 36) * 6 + 3;
+  assert.ok(bins[c2 - 6] - bins[c2] > 1);
+
+  assert.deepEqual(levelColour(-200), [8, 6, 20]);
+  assert.deepEqual(levelColour(0), [255, 255, 255]);
+  assert.deepEqual([noteName(60), noteName(61), noteName(33)], ['C4', 'C#4', 'A1']);
+
+  // A C major chord: C4, E4, G4, with a weaker overtone of C4 at C5, and noise at -90 dB.
+  const db = new Float32Array(SPEC_FFT / 2).fill(-90);
+  const put = (freq, level) => {
+    const i = Math.round((freq * SPEC_FFT) / rate);
+    db[i - 1] = level - 12;
+    db[i] = level;
+    db[i + 1] = level - 12;
+  };
+  put(261.63, -30);
+  put(329.63, -34);
+  put(392.0, -32);
+  put(523.25, -45);
+  put(4800, -20); // the metronome tick is out of the range of the keys
+  assert.deepEqual(peakNotes(db, rate).map((p) => noteName(p.midi)), ['C4', 'E4', 'G4', 'C5']);
+  assert.deepEqual(peakNotes(db, rate, SPEC_FFT, { range: 10 }).map((p) => p.midi), [60, 64, 67]);
+  assert.deepEqual(peakNotes(db, rate, SPEC_FFT, { max: 2 }).map((p) => p.midi), [60, 67]);
+  assert.deepEqual(peakNotes(new Float32Array(SPEC_FFT / 2).fill(-90), rate), []);
+});
+
+// Give frames to a calibrator: `ms` of sound with a level and a frequency, one frame each 40 ms.
+function feedFor(cal, clock, ms, level, freq = null) {
+  for (let t = 0; t < ms; t += 40) {
+    cal.feed({ time: clock.now, level, freq });
+    clock.now += 40;
+  }
+}
+
+test('calibration: the threshold is between the room noise and a soft note', () => {
+  const quiet = computeFloor(0.0004, 0.02);
+  assert.equal(quiet.noisy, false);
+  assert.ok(quiet.floor > 0.0004 * 2.5 && quiet.floor < 0.02 * 0.5);
+  assert.deepEqual(computeFloor(0.01, 0.02), { floor: 0.01, noisy: true }); // a loud room: half of the soft note
+  assert.equal(computeFloor(0, 0.0001).floor, 0.0008); // never below the lowest threshold
+
+  // Without a calibration, the sensitivity setting gives the threshold, as before.
+  assert.equal(effectiveFloor(null, 4), floorForSensitivity(4));
+  const cal = { floor: 0.004 };
+  assert.equal(effectiveFloor(cal, 6), 0.004); // 6 is no change
+  assert.ok(effectiveFloor(cal, 8) < 0.004 && effectiveFloor(cal, 3) > 0.004);
+
+  assert.deepEqual(centsOff(440), { midi: 69, cents: 0 });
+  const low = centsOff(440 * Math.pow(2, -20 / 1200));
+  assert.equal(low.midi, 69);
+  assert.ok(Math.abs(low.cents + 20) < 1e-6);
+  assert.deepEqual([tuningText(0), tuningText(-12), tuningText(7)], ['in tune', '12 cents low', '7 cents high']);
+});
+
+test('calibration: the steps measure the room, the level and the tuning', () => {
+  const cal = new Calibrator();
+  const clock = { now: 1000 };
+  const flat = Math.pow(2, -15 / 1200); // a piano that is 15 cents low
+  assert.deepEqual([cal.phase, cal.step, cal.steps], ['silence', 1, 6]);
+  feedFor(cal, clock, SILENCE_MS + 80, 0.0005);
+  assert.equal(cal.phase, 'soft');
+  assert.ok(Math.abs(cal.noise - 0.0005) < 1e-9);
+  feedFor(cal, clock, 400, 0.0005); // nothing occurs until a note starts
+  assert.equal(cal.phase, 'soft');
+  feedFor(cal, clock, 500, 0.02, 261.63 * flat);
+  feedFor(cal, clock, 600, 0.001); // the note ends
+  assert.equal(cal.phase, 'loud');
+  feedFor(cal, clock, 1000, 0.15, 261.63 * flat); // a long note ends after the capture time
+  assert.deepEqual([cal.phase, cal.tuneIndex, cal.step], ['tune', 0, 4]);
+  feedFor(cal, clock, 400, 0.15, 261.63 * flat); // the same key still sounds: it is not a new note
+  feedFor(cal, clock, 400, 0.0006);
+  assert.equal(cal.tuneIndex, 0);
+
+  feedFor(cal, clock, 800, 0.05, 293.66); // a D, not a C
+  feedFor(cal, clock, 400, 0.0006);
+  assert.equal(cal.tuneIndex, 0);
+  assert.match(cal.message, /not a C/);
+  for (const c of [130.81, 261.63, 523.25]) {
+    feedFor(cal, clock, 800, 0.05, c * flat);
+    feedFor(cal, clock, 400, 0.0006);
+  }
+  assert.equal(cal.phase, 'done');
+  const result = cal.result('2026-12-14');
+  assert.equal(result.cents, -15);
+  assert.equal(result.noisy, false);
+  assert.deepEqual([result.soft, result.loud, result.day], [0.02, 0.15, '2026-12-14']);
+  assert.ok(result.floor > 0.00125 && result.floor < 0.01);
+  assert.deepEqual(loadCalibration(JSON.stringify(result)), result);
+
+  // The tuning steps are optional.
+  const short = new Calibrator();
+  feedFor(short, clock, SILENCE_MS + 80, 0.001);
+  feedFor(short, clock, 500, 0.03, 262);
+  feedFor(short, clock, 400, 0.001);
+  feedFor(short, clock, 500, 0.01, 262); // the "loud" note is softer: the result puts the two in order
+  feedFor(short, clock, 400, 0.001);
+  assert.equal(short.phase, 'tune');
+  short.skipTuning();
+  assert.equal(short.phase, 'done');
+  assert.deepEqual([short.result().cents, short.result().soft, short.result().loud], [0, 0.01, 0.03]);
+
+  assert.equal(loadCalibration(null), null);
+  assert.equal(loadCalibration('{"version":1,"floor":"x"}'), null);
+  assert.equal(loadCalibration('{"version":1,"floor":0.004,"cents":300}').cents, 45);
+});
+
+test('calibration: the tuning moves the detected key, and a backup file leaves the calibration alone', () => {
+  // A piano that is 40 cents low: its C#4 is nearer to the standard C4 than a piano key must be.
+  const sr = 44100;
+  const freq = 277.18 * Math.pow(2, -60 / 1200); // C#4 on a piano that is 60 cents low
+  const buf = synth(freq, sr, [1, 0.5, 0.25], WINDOW);
+  const plain = analyzeFrame(buf, sr, new NoteTracker({ rmsFloor: 0.001 }), 0);
+  const tuned = analyzeFrame(buf, sr, new NoteTracker({ rmsFloor: 0.001 }), 0, -45);
+  assert.equal(plain.midi, 60); // without the tuning, the app hears a C
+  assert.equal(tuned.midi, 61); // with the tuning, the app hears the C sharp
+
+  const storage = new FakeStorage({ ...SCHEMA_1, [PREFIX + 'calibration']: '{"version":1,"floor":0.004}' });
+  assert.equal(exportBackup(storage).data[PREFIX + 'calibration'], undefined);
+  importBackup(storage, exportBackup(new FakeStorage({ [PREFIX + 'echo']: '{"best":1}' })));
+  assert.equal(storage.getItem(PREFIX + 'calibration'), '{"version":1,"floor":0.004}');
+  assert.equal(storage.getItem(PREFIX + 'spinners'), null);
 });
